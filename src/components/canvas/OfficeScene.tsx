@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import type { Squad, Employee, GraphicMode } from '../../types';
 import { OfficeFloor } from './OfficeFloor';
 import { BriDecor } from './BriDecor';
+import { LayoutDecor } from './LayoutDecor';
+import { VACANT_DESKS } from '../../data/vacantDesks';
 import { DeskInstances } from './DeskInstances';
 import { AvatarInstances } from './AvatarInstances';
 import { CameraKeyboardControls } from './CameraKeyboardControls';
@@ -67,6 +69,14 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
         }),
     [squads, filterMode]
   );
+
+  // Unassigned desks show with the full room, and drop out under a filter like
+  // every other non-matching desk.
+  const deskSpots = useMemo(
+    () => (filterMode === 'BLOCKERS' || filterMode === 'IDLE' ? visibleMembers : [...visibleMembers, ...VACANT_DESKS]),
+    [filterMode, visibleMembers]
+  );
+  const deskCapacity = capacity + VACANT_DESKS.length;
 
   // When focused on a squad, only its avatars are rendered; avatars of other
   // squads are dropped entirely (no draw, no per-frame animation) while their
@@ -151,9 +161,10 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
           selectedSquadId={selectedSquad?.id || null}
         />
         <BriDecor />
+        <LayoutDecor />
 
         {/* Desks for every visible squad; avatars only for the focused squad. */}
-        <DeskInstances members={visibleMembers} capacity={capacity} />
+        <DeskInstances members={deskSpots} capacity={deskCapacity} />
         <AvatarInstances
           members={avatarMembers}
           capacity={capacity}

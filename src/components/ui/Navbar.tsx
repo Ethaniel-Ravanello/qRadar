@@ -57,7 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={() => setIsAllSquadsDropdownOpen((prev) => !prev)}
               className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-mono font-bold tracking-tight text-white bg-slate-900/90 hover:bg-slate-800/80 border border-slate-700 hover:border-slate-600 transition min-w-[180px] cursor-pointer"
-              title="Pilih Squad Aktif (10 Squads)"
+              title={`Pilih Squad Aktif (${squads.length} Squads)`}
             >
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -99,7 +99,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                   {!isSquadFiltered && <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
                 </button>
-                {squads.map((sq, idx) => {
+                {squads.map((sq) => {
                   const isSelected = isSquadFiltered && sq.id === activeSquad.id;
                   const hasBlocker = sq.members.some((m) => m.isBlocker);
                   return (
@@ -121,7 +121,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           style={{ backgroundColor: sq.zoneColor }}
                         />
                         <span className="truncate">
-                          Row {idx + 1}: {sq.name}
+                          {sq.name}
                         </span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">

@@ -39,6 +39,15 @@ interface SquadPodsProps {
   selectedSquadId: string | null;
 }
 
+/** Squads in rows 1-6 sit at this zone X and own an inner pod; rows 7-10 do not. */
+const INNER_POD_ZONE_X = 11.5;
+
+/** Row number from the squad name ("Row 4: ..."), so removed rows do not shift labels. */
+const rowNumberOf = (squad: Squad, fallbackIdx: number): number => {
+  const m = /^Row (\d+)/.exec(squad.name);
+  return m ? Number(m[1]) : fallbackIdx + 1;
+};
+
 const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, selectedSquadId }) => {
   const [hoveredSquadId, setHoveredSquadId] = useState<string | null>(null);
 
@@ -61,8 +70,8 @@ const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, selectedSq
               setHoveredSquadId(null);
             }}
           >
-            {/* A. INNER POD CARPET MAT (4 Meja Berhadapan / 2x2 - Only for Rows 1 to 6) */}
-            {idx < 6 && (
+            {/* A. INNER POD CARPET MAT (4 Meja Berhadapan / 2x2 - only for squads in the inner-pod columns, x = 11.5) */}
+            {squad.zoneCenter[0] === INNER_POD_ZONE_X && (
               <mesh position={[6.8, 0.008, cz]}>
                 <boxGeometry args={[3.2, 0.01, 2.2]} />
                 <meshStandardMaterial
@@ -126,7 +135,7 @@ const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, selectedSq
                       borderColor: squad.zoneColor,
                     }}
                   >
-                    <span>ROW {idx + 1}</span>
+                    <span>ROW {rowNumberOf(squad, idx)}</span>
                     <span>•</span>
                     <span>{squad.alias.toUpperCase()}</span>
                     <span>•</span>
@@ -654,7 +663,7 @@ const StaticOfficeComponent: React.FC<StaticOfficeProps> = ({ squadZ }) => {
                 <span>•</span>
                 <span>RESTROOMS 🚹🚺</span>
                 <span>•</span>
-                <span>10 SQUADS</span>
+                <span>{squadZ.length} SQUADS</span>
               </div>
             </div>
           </Html>
