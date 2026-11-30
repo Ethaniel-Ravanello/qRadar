@@ -35,6 +35,11 @@ export interface Employee {
   bitbucket: BitbucketInfo;
 }
 
+/** What a desk needs to be drawn: a seated Employee, or an unassigned (vacant) desk. */
+export type DeskSpot = Pick<Employee, 'deskPosition' | 'rotationY' | 'isBlocker' | 'status'> & {
+  vacant?: boolean;
+};
+
 export interface DocumentApprovals {
   brd: boolean;
   sitSignOff: boolean;

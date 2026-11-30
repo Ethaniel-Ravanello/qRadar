@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
-import type { Employee } from '../../types';
+import type { DeskSpot } from '../../types';
 import { addVec, cachedColor, commitInstances, composeRoot, mergeParts, type Vec3 } from './instancing';
 
 // =============================================================================
@@ -76,9 +76,11 @@ const matStraw = new THREE.MeshBasicMaterial({ color: '#0284c7' });
 const matScreen = new THREE.MeshBasicMaterial({ color: '#ffffff' });
 const matBeacon = new THREE.MeshBasicMaterial({ color: '#ffffff' });
 
-const screenColor = (m: Employee) => (m.isBlocker ? '#dc2626' : '#0ea5e9');
-const beaconColor = (m: Employee) =>
-  m.isBlocker
+const screenColor = (m: DeskSpot) => (m.vacant ? '#1e293b' : m.isBlocker ? '#dc2626' : '#0ea5e9');
+const beaconColor = (m: DeskSpot) =>
+  m.vacant
+    ? '#475569'
+    : m.isBlocker
     ? '#ef4444'
     : m.status === 'deploying'
     ? '#22c55e'
@@ -93,7 +95,7 @@ interface Layer {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   shadows?: boolean;
-  colorOf?: (m: Employee) => string;
+  colorOf?: (m: DeskSpot) => string;
 }
 
 const LAYERS: Layer[] = [
@@ -108,8 +110,8 @@ const LAYERS: Layer[] = [
 
 interface DeskInstancesProps {
   /** Desks to draw (already filtered). */
-  members: Employee[];
-  /** Max instances = total member count; fixed buffer size. */
+  members: DeskSpot[];
+  /** Max instances (members + vacant desks); fixed buffer size. */
   capacity: number;
 }
 
