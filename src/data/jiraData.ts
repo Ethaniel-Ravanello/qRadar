@@ -1,4 +1,4 @@
-import type { JiraSprintExport, JiraUserExport } from '../types';
+import type { ConfluenceEpic, JiraSprintExport, JiraUserExport } from '../types';
 
 // Every export produced by scripts/atlassian/fetch_jira_user.py is picked up
 // automatically. The folder is git-ignored, so on a machine without exports
@@ -27,3 +27,14 @@ export const sprintExports: JiraSprintExport[] = Object.values(sprintModules).so
   const start = (s: JiraSprintExport) => (s.sprint.startDate ? Date.parse(s.sprint.startDate) : Infinity);
   return start(b) - start(a) || b.sprint.id - a.sprint.id;
 });
+
+const confluenceModule = Object.values(
+  import.meta.glob<{ epics: Record<string, ConfluenceEpic> }>('/scripts/atlassian/output/confluence.json', {
+    eager: true,
+    import: 'default',
+  })
+)[0];
+
+/** Confluence QA documents + test-case metrics for an epic (from confluence.json). */
+export const getConfluenceEpic = (epicKey: string | null): ConfluenceEpic | undefined =>
+  epicKey ? confluenceModule?.epics[epicKey] : undefined;

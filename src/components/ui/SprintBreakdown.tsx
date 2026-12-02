@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Bug, ChevronRight, ListChecks, Search } from 'lucide-react';
+import { Bug, ChevronRight, FileText, ListChecks, Search } from 'lucide-react';
+import { getConfluenceEpic } from '../../data/jiraData';
 import type { JiraIssue } from '../../types';
 import {
   PHASES,
@@ -57,6 +58,58 @@ const DefectMeta: React.FC<{ counts: DefectCounts }> = ({ counts }) => (
 );
 
 const META_LINE = 'mt-1 flex items-center gap-x-3 overflow-hidden whitespace-nowrap text-xs text-slate-500';
+
+/** Test-case metrics per QA phase from the epic's Confluence documents. */
+const ConfluenceStrip: React.FC<{ epicKey: string | null }> = ({ epicKey }) => {
+  const doc = getConfluenceEpic(epicKey);
+  if (!doc) return null; // confluence.json not exported (yet)
+  if (doc.phases.length === 0) {
+    return (
+      <p className="flex items-center gap-1.5 px-4 pb-3 pl-11 text-xs text-slate-600">
+        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+        Dokumen QA Confluence belum ditemukan
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3 pl-11">
+      {doc.rootPage ? (
+        <a
+          href={doc.rootPage.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={doc.rootPage.title}
+          className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-xs font-medium text-sky-300 hover:border-sky-400/60 hover:text-sky-200"
+        >
+          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+          Dokumen
+          <span className="sr-only"> induk {doc.epic} di Confluence (tab baru)</span>
+        </a>
+      ) : (
+        <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+      )}
+      {doc.phases.map((p) => (
+        <a
+          key={p.id}
+          href={p.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={p.title}
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950/50 px-2 py-1 text-xs text-slate-300 hover:border-slate-600 hover:text-white"
+        >
+          <span className="font-semibold text-sky-300">{p.phase}</span>
+          <span className="tabular-nums">{p.testCases ?? '?'} TC</span>
+          {(p.criticalDefects ?? 0) > 0 && (
+            <span className="tabular-nums text-red-300">
+              {p.criticalDefects} crit{p.criticalDefectsPct != null && ` (${p.criticalDefectsPct}%)`}
+            </span>
+          )}
+          <span className="sr-only">(buka dokumen di Confluence, tab baru)</span>
+        </a>
+      ))}
+    </div>
+  );
+};
 
 /** Segmented filter: "All" + each option that occurs, with counts. Hidden if only one bucket. */
 function FilterChips<T extends string>({
@@ -390,6 +443,8 @@ export const SprintBreakdown: React.FC<{ tree: EpicNode[]; pn: string }> = ({ tr
                     </div>
                   )}
                 </div>
+
+                <ConfluenceStrip epicKey={epicNode.key} />
 
                 <Collapse open={open} id={panelId}>
                   <ul className="space-y-2 border-t border-slate-800 p-3">

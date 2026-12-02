@@ -150,3 +150,30 @@ export interface JiraSprintExport {
   /** "Defect Task" children of stories (parent = story key). */
   defects: JiraIssue[];
 }
+
+/** scripts/atlassian/fetch_confluence_tc.py -> output/confluence.json */
+export type ConfluencePhaseName = 'SIT' | 'UAT' | 'Pilot' | 'Rollout';
+
+export interface ConfluencePage {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface ConfluencePhase extends ConfluencePage {
+  phase: ConfluencePhaseName;
+  order: number;
+  /** "Test cases executed N (P%)"; null when the page doesn't state it. */
+  testCases: number | null;
+  testCasesPct: number | null;
+  /** "Critical defects N (P%)"; count may be null when only a % is written. */
+  criticalDefects: number | null;
+  criticalDefectsPct: number | null;
+  metricsSection: boolean;
+}
+
+export interface ConfluenceEpic {
+  epic: string;
+  rootPage: ConfluencePage | null;
+  phases: ConfluencePhase[];
+}
