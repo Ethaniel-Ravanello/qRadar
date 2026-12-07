@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ShieldCheck,
   Activity,
   Calendar,
   AlertCircle,
@@ -177,7 +176,7 @@ export const PlaybookSidebar: React.FC<PlaybookSidebarProps> = ({
 
     if (kind === 'STANDUP') {
       const header = showAllSquads
-        ? `📊 *BRI QLola HQ Briefing (${squads.length} Squad)* — ${stamp}`
+        ? `📊 *Qlola Space Briefing (${squads.length} Squad)* — ${stamp}`
         : `📊 *Daily Standup · Squad ${squad.alias}* (${squad.sprint}) — ${stamp}`;
       const progressLine =
         summary.subtaskPct !== null
@@ -247,11 +246,7 @@ export const PlaybookSidebar: React.FC<PlaybookSidebarProps> = ({
     ].join('\n');
   };
 
-  const runPlaybook = (title: string, kind: 'STANDUP' | 'HYGIENE' | 'CONFLUENCE' | 'WORKLOAD' | 'GOVERNANCE') => {
-    if (kind === 'GOVERNANCE') {
-      onOpenSquadModal();
-      return;
-    }
+  const runPlaybook = (title: string, kind: 'STANDUP' | 'HYGIENE' | 'CONFLUENCE' | 'WORKLOAD') => {
     const body = buildDigestText(kind);
     const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const entry: RunLog = {
@@ -296,39 +291,58 @@ export const PlaybookSidebar: React.FC<PlaybookSidebarProps> = ({
       <div className="w-84 sm:w-96 h-full bg-[#0b0e17]/95 border-l border-slate-800/80 backdrop-blur-2xl flex flex-col shadow-2xl text-slate-300">
         {/* Top Header + Scope Toggle */}
         <div className="p-4 border-b border-slate-800/80 shrink-0 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xs font-black tracking-[0.2em] text-[#38bdf8] uppercase">HEADQUARTERS</h2>
-              <p className="text-[11px] text-slate-400 font-sans mt-0.5">
-                Executive summary, blocker radar & standup digest.
-              </p>
-            </div>
-            <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-[10px]">
-              <button
-                type="button"
-                onClick={() => {
-                  setScopeOverride('ALL');
-                  if (isSquadFiltered) onClearSquadFilter();
-                }}
-                aria-pressed={showAllSquads}
-                className={`px-2 py-1 rounded-md font-bold transition cursor-pointer ${
-                  showAllSquads ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                10 Squad
-              </button>
-              <button
-                type="button"
-                onClick={() => setScopeOverride('SQUAD')}
-                aria-pressed={!showAllSquads}
-                className={`px-2 py-1 rounded-md font-bold transition truncate max-w-[92px] cursor-pointer ${
-                  !showAllSquads ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400 hover:text-slate-200'
-                }`}
-                title={`Fokus ${squad.name}`}
-              >
-                {squad.alias}
-              </button>
-            </div>
+          <div>
+            <h2 className="text-xs font-black tracking-[0.2em] text-[#38bdf8] uppercase">HEADQUARTERS</h2>
+            <p className="text-[11px] text-slate-400 font-sans mt-0.5">
+              Executive summary, blocker radar & standup digest.
+            </p>
+          </div>
+
+          {/* Scope: the whole floor, or any one squad picked from the list */}
+          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => {
+                setScopeOverride('ALL');
+                if (isSquadFiltered) onClearSquadFilter();
+              }}
+              aria-pressed={showAllSquads}
+              className={`shrink-0 px-2.5 py-1.5 rounded-md font-bold transition cursor-pointer ${
+                showAllSquads ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Semua {squads.length} Squad
+            </button>
+            <label htmlFor="hq-scope-squad" className="sr-only">
+              Pilih squad untuk ringkasan
+            </label>
+            <select
+              id="hq-scope-squad"
+              value={showAllSquads ? '' : squad.id}
+              onChange={(e) => {
+                const picked = squads.find((s) => s.id === e.target.value);
+                if (!picked) return;
+                setScopeOverride('SQUAD');
+                onSelectSquad(picked);
+              }}
+              className={`min-w-0 flex-1 px-2 py-1.5 rounded-md font-bold transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                showAllSquads ? 'bg-transparent text-slate-400 hover:text-slate-200' : 'bg-sky-500/20 text-sky-300'
+              }`}
+            >
+              {showAllSquads && (
+                <option value="" disabled className="bg-slate-900 text-slate-500">
+                  Pilih squad…
+                </option>
+              )}
+              {squads.map((s) => {
+                const blockers = s.members.filter((m) => m.isBlocker).length;
+                return (
+                  <option key={s.id} value={s.id} className="bg-slate-900 text-slate-200">
+                    {`Squad ${s.alias}${blockers > 0 ? ` (${blockers} blocker)` : ''}`}
+                  </option>
+                );
+              })}
+            </select>
           </div>
 
           {/* Accessible Tabs: SUMMARY | ALERTS | PLAYBOOKS */}
@@ -529,7 +543,7 @@ export const PlaybookSidebar: React.FC<PlaybookSidebarProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <h3 className="font-mono text-[10px] tracking-wider text-slate-400 uppercase font-bold">
-                      Peta Kesehatan 10 Squad (Klik untuk Fokus)
+                      Peta Kesehatan {squads.length} Squad (Klik untuk Fokus)
                     </h3>
                   </div>
                   <ul className="space-y-1.5">
@@ -588,7 +602,7 @@ export const PlaybookSidebar: React.FC<PlaybookSidebarProps> = ({
                       onClick={onOpenSquadModal}
                       className="text-[10px] font-mono font-bold text-sky-400 hover:text-sky-300 cursor-pointer"
                     >
-                      Buka RFC Matrix →
+                      Buka Sign-Off Matrix →
                     </button>
                   </div>
                   <ul className="space-y-1.5">
@@ -779,20 +793,6 @@ export const PlaybookSidebar: React.FC<PlaybookSidebarProps> = ({
                   </div>
                   <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
                     Identifikasi anggota overload vs {summary.idleCount} personil standby untuk pemerataan tugas.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => runPlaybook('RFC CAB Governance', 'GOVERNANCE')}
-                  className="w-full text-left p-3.5 rounded-2xl bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-slate-700 transition cursor-pointer group"
-                >
-                  <div className="font-mono text-xs font-bold text-purple-400 group-hover:text-purple-300 flex items-center gap-2">
-                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>RFC & CAB RELEASE MATRIX</span>
-                  </div>
-                  <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                    Buka matriks sign-off BRD, SIT, UAT, Secman & RFC untuk Squad {squad.alias}.
                   </p>
                 </button>
               </div>

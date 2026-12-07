@@ -91,7 +91,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
           <Clock className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        {/* 4. Open Squad RFC Governance Matrix */}
+        {/* 4. Open Squad Governance & Sign-Off Matrix */}
         <button
           type="button"
           onClick={onOpenSquadModal}

@@ -21,30 +21,37 @@ const OfficeScene = lazy(() =>
 
 export const App: React.FC = () => {
   const [squads, setSquads] = useState<Squad[]>(() => INITIAL_SQUADS);
-  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
-  const [selectedSquad, setSelectedSquad] = useState<Squad>(() => INITIAL_SQUADS[0]);
-  const [modalSquad, setModalSquad] = useState<Squad | null>(null);
+  // Selections are stored by id and looked up in `squads` on every render, so
+  // the drawer, sidebar, navbar and modal always show the latest data (e.g.
+  // right after a blocker is resolved or an approval is toggled).
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
+  const [selectedSquadId, setSelectedSquadId] = useState<string>(() => INITIAL_SQUADS[0].id);
+  const [modalSquadId, setModalSquadId] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<'ALL' | 'BLOCKERS' | 'IDLE'>('ALL');
   const [isPlaybookOpen, setIsPlaybookOpen] = useState<boolean>(true);
   // Whether the scene is focused on a single squad (hides other squads'
   // avatars). Toggled on by picking a squad; cleared by Reset View.
   const [isSquadFocused, setIsSquadFocused] = useState<boolean>(false);
+  // Bumped on every camera request, so repeating the same request still moves the camera.
+  const [squadFocusRequest, setSquadFocusRequest] = useState(0);
+  const [resetViewRequest, setResetViewRequest] = useState(0);
 
   // UI sound effects (click / resolve / alert) with mute toggle
   const { soundEnabled, toggleSound, triggerSound } = useSoundEffects(true);
 
-  // Eco / battery-saver mode: auto-sleep on AFK, tab-out, or window blur
+  // Eco / battery-saver mode: auto-sleep on AFK or when the tab is hidden
   const { isAsleep, wakeUp } = useEcoMode();
 
-  // Synchronize squads and selectedSquad during render if stale from HMR/state preservation
-  if (
-    squads.length !== INITIAL_SQUADS.length ||
-    squads[0]?.id !== INITIAL_SQUADS[0]?.id ||
-    !INITIAL_SQUADS.some((s) => s.id === selectedSquad.id)
-  ) {
+  // Synchronize squads during render if stale from HMR/state preservation
+  if (squads.length !== INITIAL_SQUADS.length || squads[0]?.id !== INITIAL_SQUADS[0]?.id) {
     setSquads(INITIAL_SQUADS);
-    setSelectedSquad(INITIAL_SQUADS[0]);
   }
+
+  const selectedSquad = squads.find((s) => s.id === selectedSquadId) ?? squads[0];
+  const modalSquad = modalSquadId ? squads.find((s) => s.id === modalSquadId) ?? null : null;
+  const selectedEmployee = selectedEmployeeId
+    ? squads.flatMap((s) => s.members).find((m) => m.id === selectedEmployeeId) ?? null
+    : null;
 
   // Graphic quality preference (performance vs quality) persisted to localStorage
   const [graphicMode, setGraphicMode] = useGraphicMode('quality');
@@ -57,11 +64,9 @@ export const App: React.FC = () => {
   // Select employee from 3D scene or UI
   const handleSelectEmployee = useCallback(
     (emp: Employee) => {
-      setSelectedSquad((prevSquad) => {
-        const empSquad = squads.find((s) => s.members.some((m) => m.id === emp.id)) || prevSquad;
-        return empSquad;
-      });
-      setSelectedEmployee(emp);
+      const empSquad = squads.find((s) => s.members.some((m) => m.id === emp.id));
+      if (empSquad) setSelectedSquadId(empSquad.id);
+      setSelectedEmployeeId(emp.id);
       triggerSound(emp.isBlocker ? 'alert' : 'click');
     },
     [squads, triggerSound]
@@ -83,9 +88,10 @@ export const App: React.FC = () => {
   // Select squad (from dropdown) -> focus the scene on just that squad
   const handleSelectSquad = useCallback(
     (squad: Squad) => {
-      setSelectedSquad(squad);
-      setSelectedEmployee(null);
+      setSelectedSquadId(squad.id);
+      setSelectedEmployeeId(null);
       setIsSquadFocused(true);
+      setSquadFocusRequest((n) => n + 1);
       triggerSound('click');
     },
     [triggerSound]
@@ -93,15 +99,15 @@ export const App: React.FC = () => {
 
   const handleSelectSquadBanner = useCallback(
     (squad: Squad) => {
-      setSelectedSquad(squad);
-      setModalSquad(squad);
+      setSelectedSquadId(squad.id);
+      setModalSquadId(squad.id);
       setIsSquadFocused(true);
       triggerSound('click');
     },
     [triggerSound]
   );
 
-  // Resolve Blocker
+  // Resolve Blocker (selectedEmployee/selectedSquad are derived, so they update too)
   const handleResolveBlocker = (empId: string) => {
     setSquads((prev) =>
       prev.map((squad) => ({
@@ -120,19 +126,6 @@ export const App: React.FC = () => {
       }))
     );
 
-    if (selectedEmployee && selectedEmployee.id === empId) {
-      setSelectedEmployee((prev) =>
-        prev
-          ? {
-              ...prev,
-              isBlocker: false,
-              status: 'active',
-              speechBubble: '✅ Blocker resolved! Kembali melanjutkan development.',
-            }
-          : null
-      );
-    }
-
     triggerSound('resolve');
   };
 
@@ -150,8 +143,13 @@ export const App: React.FC = () => {
             updatedApprovals.brd &&
             updatedApprovals.sitSignOff &&
             updatedApprovals.uatSignOff &&
-            updatedApprovals.secmanSignOff &&
-            updatedApprovals.rfcDeployment;
+            updatedApprovals.secmanSignOff;
+
+          // Stage/health as synced from Jira, so un-approving a step falls back
+          // to it instead of staying PROD_READY. A synced PROD_READY with a gate
+          // now withdrawn means the squad is back to waiting on final clearance.
+          const synced = INITIAL_SQUADS.find((s) => s.id === squadId)?.metrics.pipeline ?? squad.metrics.pipeline;
+          const fallbackStage = synced.stage === 'PROD_READY' ? 'SECMAN' : synced.stage;
 
           const updatedSquad: Squad = {
             ...squad,
@@ -160,20 +158,11 @@ export const App: React.FC = () => {
               approvals: updatedApprovals,
               pipeline: {
                 ...squad.metrics.pipeline,
-                stage: allApproved ? 'PROD_READY' : squad.metrics.pipeline.stage,
-                health: allApproved ? 'green' : squad.metrics.pipeline.health,
+                stage: allApproved ? 'PROD_READY' : fallbackStage,
+                health: allApproved ? 'green' : synced.health,
               },
             },
           };
-
-          if (modalSquad && modalSquad.id === squadId) {
-            setModalSquad(updatedSquad);
-          }
-
-          if (selectedSquad.id === squadId) {
-            setSelectedSquad(updatedSquad);
-          }
-
           return updatedSquad;
         }
         return squad;
@@ -184,7 +173,7 @@ export const App: React.FC = () => {
   };
 
   const handleClearSelection = useCallback(() => {
-    setSelectedEmployee(null);
+    setSelectedEmployeeId(null);
   }, []);
 
   // Reset View: clear the squad focus so every squad's avatars show again,
@@ -197,12 +186,15 @@ export const App: React.FC = () => {
   };
 
   const handleResetView = () => {
-    setSelectedSquad(INITIAL_SQUADS[0]);
-    setSelectedEmployee(null);
-    setModalSquad(null);
+    setSelectedSquadId(INITIAL_SQUADS[0].id);
+    setSelectedEmployeeId(null);
+    setModalSquadId(null);
     setIsSquadFocused(false);
+    setResetViewRequest((n) => n + 1);
     triggerSound('click');
   };
+
+  const handleOpenSquadModal = () => setModalSquadId(selectedSquad.id);
 
   const activeEmployeeSquad = selectedEmployee
     ? squads.find((s) => s.members.some((m) => m.id === selectedEmployee.id)) || selectedSquad
@@ -237,7 +229,7 @@ export const App: React.FC = () => {
         onToggleSound={toggleSound}
         isPlaybookOpen={isPlaybookOpen}
         onTogglePlaybooks={() => setIsPlaybookOpen((prev) => !prev)}
-        onOpenSquadModal={() => setModalSquad(selectedSquad)}
+        onOpenSquadModal={handleOpenSquadModal}
       />
 
       {/* Right Headquarters Summary & Playbooks Panel */}
@@ -247,7 +239,7 @@ export const App: React.FC = () => {
         isSquadFiltered={isSquadFocused}
         onSelectSquad={handleSelectSquad}
         onClearSquadFilter={handleClearSquadFilter}
-        onOpenSquadModal={() => setModalSquad(selectedSquad)}
+        onOpenSquadModal={handleOpenSquadModal}
         onSelectEmployeeById={handleSelectEmployeeById}
         isOpen={isPlaybookOpen}
         onToggleOpen={() => setIsPlaybookOpen((prev) => !prev)}
@@ -260,7 +252,7 @@ export const App: React.FC = () => {
             <div className="w-full h-full flex flex-col items-center justify-center bg-[#07090e] text-slate-400 gap-3">
               <div className="w-8 h-8 rounded-full border-2 border-slate-700 border-t-sky-400 animate-spin" />
               <span className="text-xs font-mono tracking-wider uppercase">
-                Memuat Headquarters 3D...
+                Memuat Qlola Space 3D...
               </span>
             </div>
           }
@@ -276,6 +268,8 @@ export const App: React.FC = () => {
             filterMode={filterMode}
             isAsleep={isAsleep}
             graphicMode={graphicMode}
+            squadFocusRequest={squadFocusRequest}
+            resetViewRequest={resetViewRequest}
           />
         </Suspense>
       </div>
@@ -284,14 +278,17 @@ export const App: React.FC = () => {
       <MemberDrawer
         employee={selectedEmployee}
         squad={activeEmployeeSquad}
-        onClose={() => setSelectedEmployee(null)}
+        onClose={handleClearSelection}
         onResolveBlocker={handleResolveBlocker}
       />
 
       {/* Squad Approval & Governance Modal */}
       <SquadModal
         squad={modalSquad}
-        onClose={() => setModalSquad(null)}
+        syncedApprovals={
+          modalSquad ? INITIAL_SQUADS.find((s) => s.id === modalSquad.id)?.metrics.approvals : undefined
+        }
+        onClose={() => setModalSquadId(null)}
         onApproveStep={handleApproveStep}
       />
 
@@ -301,7 +298,7 @@ export const App: React.FC = () => {
         memberCount={totalMembers}
         blockerCount={totalBlockers}
         onResetView={handleResetView}
-        onOpenSquadModal={() => setModalSquad(selectedSquad)}
+        onOpenSquadModal={handleOpenSquadModal}
       />
 
       {/* Eco Mode Frosted Blur Overlay when Asleep */}

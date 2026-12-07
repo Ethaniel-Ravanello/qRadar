@@ -77,6 +77,25 @@ def find_user(jira, tester: dict) -> dict:
         return {**base, "status": "error", "reason": f"{type(exc).__name__}: {exc}"}
 
 
+def write_roster(out: Path, refreshed: list) -> None:
+    """Merge the refreshed squads into roster.json, so a `--squad` run keeps the others.
+
+    Entries follow squads.json order; squads no longer in squads.json are dropped.
+    """
+    previous = {}
+    if out.exists():
+        try:
+            previous = {s["name"]: s for s in json.loads(out.read_text(encoding="utf-8")).get("squads") or []}
+        except (ValueError, KeyError, TypeError) as exc:
+            print(f"[WARN] {out.name} unreadable ({exc}); rewriting it with this run's squads only.")
+    by_name = {**previous, **{s["name"]: s for s in refreshed}}
+    merged = [by_name[s["name"]] for s in load_config() if s["name"] in by_name]
+    out.write_text(
+        json.dumps({"generatedAt": datetime.now(timezone.utc).isoformat(), "squads": merged}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh Jira exports for every QLA squad in squads.json.")
     parser.add_argument("--squad", action="append", help="Only these squads (by name). Repeat for several.")
@@ -131,10 +150,7 @@ def main() -> int:
 
     OUTPUT_DIR.mkdir(exist_ok=True)
     out = OUTPUT_DIR / "roster.json"
-    out.write_text(
-        json.dumps({"generatedAt": datetime.now(timezone.utc).isoformat(), "squads": roster}, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    write_roster(out, roster)
 
     missing = [(s["name"], t) for s in roster for t in s["testers"] if t["status"] != "ok"]
     total = sum(len(s["testers"]) for s in roster)

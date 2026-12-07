@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { GraphicMode } from '../types';
 
-const STORAGE_KEY = 'qradar_graphic_mode';
+const STORAGE_KEY = 'qlola_space_graphic_mode';
 
 /**
  * Graphic quality preference (performance vs quality), persisted to

@@ -7,6 +7,7 @@ import { mergeParts, type Vec3 } from './instancing';
 interface OfficeFloorProps {
   squads: Squad[];
   onSelectSquad: (squad: Squad) => void;
+  onClearSelection: () => void;
   selectedSquadId: string | null;
 }
 
@@ -20,12 +21,18 @@ interface OfficeFloorProps {
 export const OfficeFloor: React.FC<OfficeFloorProps> = ({
   squads,
   onSelectSquad,
+  onClearSelection,
   selectedSquadId,
 }) => {
   return (
     <group>
       <StaticOffice squadZ={useMemo(() => squads.map((s) => s.zoneCenter[2]), [squads])} />
-      <SquadPods squads={squads} onSelectSquad={onSelectSquad} selectedSquadId={selectedSquadId} />
+      <SquadPods
+        squads={squads}
+        onSelectSquad={onSelectSquad}
+        onClearSelection={onClearSelection}
+        selectedSquadId={selectedSquadId}
+      />
     </group>
   );
 };
@@ -36,6 +43,8 @@ export const OfficeFloor: React.FC<OfficeFloorProps> = ({
 interface SquadPodsProps {
   squads: Squad[];
   onSelectSquad: (squad: Squad) => void;
+  /** Clicking a pod's floor/desks counts as "empty space" (Canvas onPointerMissed can't see it). */
+  onClearSelection: () => void;
   selectedSquadId: string | null;
 }
 
@@ -53,7 +62,7 @@ const rowNumberOf = (squad: Squad, fallbackIdx: number): number => {
   return m ? Number(m[1]) : fallbackIdx + 1;
 };
 
-const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, selectedSquadId }) => {
+const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, onClearSelection, selectedSquadId }) => {
   const [hoveredSquadId, setHoveredSquadId] = useState<string | null>(null);
 
   return (
@@ -73,6 +82,14 @@ const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, selectedSq
             }}
             onPointerOut={() => {
               setHoveredSquadId(null);
+            }}
+            // The hover handlers make this group a click target, so a click here
+            // never reaches onPointerMissed. Avatar clicks stop propagation first;
+            // drags (orbiting) are ignored.
+            onClick={(e) => {
+              if (e.delta > 2) return;
+              e.stopPropagation();
+              onClearSelection();
             }}
           >
             {/* A. INNER POD CARPET MAT (4 Meja Berhadapan / 2x2 - only for squads in the inner-pod columns, x = 11.5) */}
@@ -664,7 +681,7 @@ const StaticOfficeComponent: React.FC<StaticOfficeProps> = ({ squadZ }) => {
                 </span>
               </div>
               <div className="text-[8.5px] font-bold font-mono tracking-wide text-white">
-                18F • Q-CASH & QRIS COMMAND CORE
+                18F • QLOLA SPACE
               </div>
               <div className="text-[7px] font-mono text-slate-400 mt-1 flex items-center gap-2">
                 <span>ELEVATORS ▲▼</span>

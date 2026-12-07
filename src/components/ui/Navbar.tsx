@@ -45,7 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-3">
           <div className="h-[1px] w-8 bg-amber-500/40 hidden sm:block" />
           <h1 className="text-xs sm:text-sm font-black font-mono tracking-[0.25em] text-[#f59e0b] drop-shadow-md uppercase select-none">
-            BRI DIGITAL TWIN HEADQUARTERS
+            QLOLA SPACE
           </h1>
           <div className="h-[1px] w-8 bg-amber-500/40 hidden sm:block" />
         </div>

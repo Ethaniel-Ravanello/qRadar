@@ -181,13 +181,17 @@ function derivePersonTelemetry(
   const openSubtasks = mySubtasks.filter((s) => stageOf(s) !== 'Done');
   const doneSubtasks = mySubtasks.length - openSubtasks.length;
   const openDefects = sprintExport.defects.filter((d) => isMine(d, pn) && stageOf(d) !== 'Done');
+  // Only defects assigned to the person are work waiting on them. Reporting a
+  // defect (what testers do) must not make the reporter a blocker, and this
+  // way each open defect counts against one person only.
+  const assignedDefects = openDefects.filter((d) => d.assignee?.username === pn);
 
-  const highDefects = openDefects.filter(isHighPriority);
-  const sitDefects = openDefects.filter((d) => phasesOf(d).includes('SIT')).length;
-  const uatDefects = openDefects.filter((d) => phasesOf(d).includes('UAT')).length;
+  const highDefects = assignedDefects.filter(isHighPriority);
+  const sitDefects = assignedDefects.filter((d) => phasesOf(d).includes('SIT')).length;
+  const uatDefects = assignedDefects.filter((d) => phasesOf(d).includes('UAT')).length;
 
   // Blocker: any open High/Highest defect, or >= 3 open defects stacked on one person.
-  const isBlocker = highDefects.length > 0 || openDefects.length >= 3;
+  const isBlocker = highDefects.length > 0 || assignedDefects.length >= 3;
 
   const inQaTesting = openStories.some((s) => {
     const st = stageOf(s);
@@ -205,10 +209,10 @@ function derivePersonTelemetry(
 
   let speechBubble: string;
   if (isBlocker) {
-    const topDefect = highDefects[0] ?? openDefects[0];
+    const topDefect = highDefects[0] ?? assignedDefects[0];
     const phaseNote =
       sitDefects || uatDefects ? ` (${[sitDefects && `${sitDefects} SIT`, uatDefects && `${uatDefects} UAT`].filter(Boolean).join(', ')})` : '';
-    speechBubble = `Blocker: ${openDefects.length} open defect${phaseNote} · fokus ${topDefect.key}`;
+    speechBubble = `Blocker: ${assignedDefects.length} open defect${phaseNote} · fokus ${topDefect.key}`;
   } else if (status === 'idle') {
     speechBubble =
       myStories.length || mySubtasks.length
@@ -290,7 +294,8 @@ function computeSquadMetrics(sprintExport: JiraSprintExport | undefined, fallbac
   const sitSignOff = brd && hasSitDoc && openSitDefects === 0;
   const uatSignOff = brd && hasUatDoc && openUatDefects === 0;
   const secmanSignOff = brd && hasPilotOrRolloutDoc && p1 === 0 && confluenceCritDefects === 0;
-  const rfcDeployment = brd && completedStories === totalStories && openDefects.length === 0;
+  // Every story done and no open defect: the sprint's work is ready for production.
+  const allWorkDone = brd && completedStories === totalStories && openDefects.length === 0;
 
   const hasUatStage = stories.some((s) => stageOf(s) === 'UAT');
   const hasSitStage = stories.some((s) => {
@@ -298,7 +303,7 @@ function computeSquadMetrics(sprintExport: JiraSprintExport | undefined, fallbac
     return st === 'SIT' || st === 'Ready for Testing';
   });
 
-  const stage: SquadMetrics['pipeline']['stage'] = rfcDeployment
+  const stage: SquadMetrics['pipeline']['stage'] = allWorkDone
     ? 'PROD_READY'
     : secmanSignOff && hasUatStage
     ? 'SECMAN'
@@ -348,7 +353,6 @@ function computeSquadMetrics(sprintExport: JiraSprintExport | undefined, fallbac
       sitSignOff,
       uatSignOff,
       secmanSignOff,
-      rfcDeployment,
     },
     pipeline: {
       stage,

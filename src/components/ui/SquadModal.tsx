@@ -14,12 +14,22 @@ import type { Squad, DocumentApprovals } from '../../types';
 
 interface SquadModalProps {
   squad: Squad | null;
+  /** Approvals as synced from Jira/Confluence; steps that differ are marked "Manual". */
+  syncedApprovals?: DocumentApprovals;
   onClose: () => void;
   onApproveStep: (squadId: string, step: keyof DocumentApprovals) => void;
 }
 
+const STEP_LABELS: Record<keyof DocumentApprovals, string> = {
+  brd: 'BRD',
+  sitSignOff: 'SIT',
+  uatSignOff: 'UAT',
+  secmanSignOff: 'Secman',
+};
+
 export const SquadModal: React.FC<SquadModalProps> = ({
   squad,
+  syncedApprovals,
   onClose,
   onApproveStep,
 }) => {
@@ -47,12 +57,20 @@ export const SquadModal: React.FC<SquadModalProps> = ({
     });
   };
 
-  const isAllApproved =
-    squad.metrics.approvals.brd &&
-    squad.metrics.approvals.sitSignOff &&
-    squad.metrics.approvals.uatSignOff &&
-    squad.metrics.approvals.secmanSignOff &&
-    squad.metrics.approvals.rfcDeployment;
+  const steps = Object.keys(STEP_LABELS) as Array<keyof DocumentApprovals>;
+  const missingSteps = steps.filter((step) => !squad.metrics.approvals[step]);
+  const isAllApproved = missingSteps.length === 0;
+
+  /** "Manual" tag for a step toggled away from its synced value (not saved; resets on reload). */
+  const manualTag = (step: keyof DocumentApprovals) =>
+    syncedApprovals && syncedApprovals[step] !== squad.metrics.approvals[step] ? (
+      <span
+        className="ml-1.5 rounded bg-amber-500/20 px-1 py-px text-[9px] font-bold uppercase text-amber-300"
+        title="Diubah manual di sesi ini, berbeda dari data sync Jira/Confluence. Tidak tersimpan setelah reload."
+      >
+        Manual
+      </span>
+    ) : null;
 
   return (
     <div
@@ -162,6 +180,7 @@ export const SquadModal: React.FC<SquadModalProps> = ({
                 <div>
                   <span className="font-semibold block text-slate-200">1. BRD Sign-Off</span>
                   <span className="text-[10px] opacity-80">Product & Business User</span>
+                  {manualTag('brd')}
                 </div>
                 {squad.metrics.approvals.brd ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -182,6 +201,7 @@ export const SquadModal: React.FC<SquadModalProps> = ({
                 <div>
                   <span className="font-semibold block text-slate-200">2. SIT Sign-Off</span>
                   <span className="text-[10px] opacity-80">QA & Dev Integration Test</span>
+                  {manualTag('sitSignOff')}
                 </div>
                 {squad.metrics.approvals.sitSignOff ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -202,6 +222,7 @@ export const SquadModal: React.FC<SquadModalProps> = ({
                 <div>
                   <span className="font-semibold block text-slate-200">3. UAT Sign-Off</span>
                   <span className="text-[10px] opacity-80">Business Acceptance Test</span>
+                  {manualTag('uatSignOff')}
                 </div>
                 {squad.metrics.approvals.uatSignOff ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -222,30 +243,9 @@ export const SquadModal: React.FC<SquadModalProps> = ({
                 <div>
                   <span className="font-semibold block text-slate-200">4. Secman Clearance</span>
                   <span className="text-[10px] opacity-80">IT Security VA & Pentest</span>
+                  {manualTag('secmanSignOff')}
                 </div>
                 {squad.metrics.approvals.secmanSignOff ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                ) : (
-                  <Clock className="w-4 h-4 text-slate-500" />
-                )}
-              </button>
-
-              {/* RFC Deployment */}
-              <button
-                onClick={() => onApproveStep(squad.id, 'rfcDeployment')}
-                className={`p-3 rounded-xl border flex items-center justify-between transition text-left sm:col-span-2 ${
-                  squad.metrics.approvals.rfcDeployment
-                    ? 'bg-emerald-950/40 border-emerald-600/60 text-emerald-200'
-                    : 'bg-slate-800/40 border-slate-700 text-slate-400 hover:border-slate-500'
-                }`}
-              >
-                <div>
-                  <span className="font-semibold block text-slate-200">
-                    5. RFC (Request for Change) & CAB Approval
-                  </span>
-                  <span className="text-[10px] opacity-80">IT Operations Production Release Approval</span>
-                </div>
-                {squad.metrics.approvals.rfcDeployment ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 ) : (
                   <Clock className="w-4 h-4 text-slate-500" />
@@ -328,16 +328,18 @@ export const SquadModal: React.FC<SquadModalProps> = ({
                 Semua Approval & Quality Gate terpenuhi!
               </span>
             ) : (
-              <span>Menunggu clearance Secman & RFC CAB untuk deploy.</span>
+              <span>Menunggu: {missingSteps.map((step) => STEP_LABELS[step]).join(', ')}.</span>
             )}
           </div>
 
           <button
             onClick={handleCelebrate}
+            disabled={!isAllApproved}
+            title={isAllApproved ? undefined : 'Lengkapi semua approval terlebih dahulu'}
             className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition shadow-lg ${
               isAllApproved
-                ? 'bg-emerald-500 hover:bg-emerald-400 text-white'
-                : 'bg-blue-600 hover:bg-blue-500 text-white'
+                ? 'bg-emerald-500 hover:bg-emerald-400 text-white cursor-pointer'
+                : 'bg-slate-700 text-slate-400 cursor-not-allowed'
             }`}
           >
             <Sparkles className="w-4 h-4" />

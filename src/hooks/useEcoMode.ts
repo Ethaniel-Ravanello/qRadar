@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const AFK_TIMEOUT_MS = 30000;
+// Long enough that a dashboard left on a monitor or a demo with pauses stays awake.
+export const AFK_TIMEOUT_MS = 5 * 60 * 1000;
 
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart'] as const;
 
@@ -8,7 +9,9 @@ const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchsta
  * Eco / battery-saver mode.
  *
  * Puts the app to "sleep" after {@link AFK_TIMEOUT_MS} of inactivity, or
- * immediately when the tab is hidden or the window loses focus. Consumers use
+ * immediately when the tab is hidden. Losing window focus alone (clicking
+ * another window, screen-share controls, DevTools) does not sleep, since the
+ * scene is still on screen. Consumers use
  * `isAsleep` to pause expensive work (e.g. the 3D canvas frameloop).
  */
 export function useEcoMode() {
@@ -58,11 +61,6 @@ export function useEcoMode() {
       }
     };
 
-    const handleWindowBlur = () => {
-      setIsAsleep(true);
-      if (afkTimerRef.current) clearTimeout(afkTimerRef.current);
-    };
-
     const handleWindowFocus = () => {
       resetAfkTimer();
     };
@@ -71,13 +69,11 @@ export function useEcoMode() {
       window.addEventListener(evt, onUserActivity, { passive: true })
     );
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('focus', handleWindowFocus);
 
     return () => {
       ACTIVITY_EVENTS.forEach((evt) => window.removeEventListener(evt, onUserActivity));
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('focus', handleWindowFocus);
       if (afkTimerRef.current) clearTimeout(afkTimerRef.current);
     };

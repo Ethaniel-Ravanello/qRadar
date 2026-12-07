@@ -3,19 +3,23 @@ import type { ConfluenceEpic, JiraSprintExport, JiraUserExport } from '../types'
 // Every export produced by scripts/atlassian/fetch_jira_user.py is picked up
 // automatically. The folder is git-ignored, so on a machine without exports
 // this glob is simply empty and the app falls back to the mock tickets.
-// NOTE: eager = bundled into the build. Don't deploy a build made with real
-// exports present to a public host.
-const modules = import.meta.glob<JiraUserExport>('/scripts/atlassian/output/jira_*.json', {
-  eager: true,
+// Per-person exports are only needed by the member drawer's Issues tab, so each
+// one is its own lazy chunk, fetched when that person is opened.
+// NOTE: every export (lazy or eager) still ships with the build. Don't deploy a
+// build made with real exports present to a public host.
+const userLoaders = import.meta.glob<JiraUserExport>('/scripts/atlassian/output/jira_*.json', {
   import: 'default',
 });
 
-/** Jira exports keyed by Jira username (= BRI PN). */
-const byPn = new Map<string, JiraUserExport>(
-  Object.values(modules).map((data) => [data.user.username, data])
+/** Loaders keyed by Jira username (= BRI PN), read from the file name jira_<username>.json. */
+const userLoaderByPn = new Map(
+  Object.entries(userLoaders).map(([path, load]) => [/jira_([^/]+)\.json$/.exec(path)![1], load])
 );
 
-export const getJiraExport = (pn: string): JiraUserExport | undefined => byPn.get(pn);
+export const hasJiraExport = (pn: string): boolean => userLoaderByPn.has(pn);
+
+export const loadJiraExport = (pn: string): Promise<JiraUserExport | undefined> =>
+  userLoaderByPn.get(pn)?.().catch(() => undefined) ?? Promise.resolve(undefined);
 
 const sprintModules = import.meta.glob<JiraSprintExport>('/scripts/atlassian/output/sprint_*.json', {
   eager: true,
@@ -69,11 +73,10 @@ const confluenceModule = Object.values(
 export const getConfluenceEpic = (epicKey: string | null): ConfluenceEpic | undefined =>
   epicKey ? confluenceModule?.epics[epicKey] : undefined;
 
-/** Latest Atlassian export timestamp across sprint, user, and Confluence files. */
+/** Latest Atlassian export timestamp across sprint and Confluence files (user files load lazily). */
 export const latestSyncIso: string | null = (() => {
   const stamps = [
     ...sprintExports.map((s) => s.generatedAt),
-    ...Object.values(modules).map((u) => u.generatedAt),
     ...(confluenceModule?.generatedAt ? [confluenceModule.generatedAt] : []),
   ].filter(Boolean);
   if (stamps.length === 0) return null;

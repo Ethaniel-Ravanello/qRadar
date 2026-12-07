@@ -69,7 +69,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 shadow-2xl font-bold tracking-wider transition backdrop-blur-xl group cursor-pointer"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-sky-400 group-hover:rotate-12 transition-transform" aria-hidden="true" />
-            <span>RFC CAB MATRIX</span>
+            <span>SIGN-OFF MATRIX</span>
           </button>
         )}
       </div>

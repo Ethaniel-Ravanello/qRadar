@@ -45,7 +45,6 @@ export interface DocumentApprovals {
   sitSignOff: boolean;
   uatSignOff: boolean;
   secmanSignOff: boolean;
-  rfcDeployment: boolean;
 }
 
 export interface SquadMetrics {

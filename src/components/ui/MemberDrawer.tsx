@@ -16,8 +16,8 @@ import {
   Layers,
   ListChecks,
 } from 'lucide-react';
-import type { Employee, Squad } from '../../types';
-import { getBoardSprints, getJiraExport, sprintExports } from '../../data/jiraData';
+import type { Employee, JiraUserExport, Squad } from '../../types';
+import { getBoardSprints, hasJiraExport, loadJiraExport, sprintExports } from '../../data/jiraData';
 import { buildPersonTree, stageOf, type EpicNode } from '../../data/sprintBreakdown';
 import { UNKNOWN_PN } from '../../data/realSquads';
 import { JiraSections } from './JiraSections';
@@ -92,7 +92,20 @@ const DrawerContent: React.FC<Omit<MemberDrawerProps, 'employee'> & { employee: 
   onResolveBlocker,
 }) => {
   const pn = employee.pn;
-  const jiraExport = getJiraExport(pn);
+  // Per-person export is a lazy chunk; this component is keyed per person, so it starts empty.
+  const hasExport = hasJiraExport(pn);
+  // undefined = still loading, null = failed to load.
+  const [jiraExport, setJiraExport] = useState<JiraUserExport | null | undefined>(undefined);
+  useEffect(() => {
+    if (!hasExport) return;
+    let cancelled = false;
+    void loadJiraExport(pn).then((data) => {
+      if (!cancelled) setJiraExport(data ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pn, hasExport]);
 
   // Only the sprints of this person's squad board (all sprints for mock squads without a board).
   const boardId = squad?.boardId;
@@ -301,6 +314,8 @@ const DrawerContent: React.FC<Omit<MemberDrawerProps, 'employee'> & { employee: 
           {tab === 'issues' &&
             (jiraExport ? (
               <JiraSections data={jiraExport} />
+            ) : hasExport && jiraExport === undefined ? (
+              <p className="py-6 text-center text-[13px] text-slate-500">Memuat data Jira…</p>
             ) : pn === UNKNOWN_PN ? (
               <p className="py-6 text-center text-[13px] text-slate-500">
                 PN belum diketahui, jadi data Jira belum bisa diambil. Tambahkan PN di squads.json atau jalankan
