@@ -105,6 +105,9 @@ export const commitInstances = (mesh: THREE.InstancedMesh | null, count: number)
   if (!mesh) return;
   mesh.count = count;
   mesh.visible = count > 0;
+  // three caches the bounding sphere on the first raycast and rejects rays that
+  // miss it; drop it so the next raycast covers the current instances.
+  mesh.boundingSphere = null;
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 };

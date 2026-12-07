@@ -45,7 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-3">
           <div className="h-[1px] w-8 bg-amber-500/40 hidden sm:block" />
           <h1 className="text-xs sm:text-sm font-black font-mono tracking-[0.25em] text-[#f59e0b] drop-shadow-md uppercase select-none">
-            Q-CASH HEADQUARTERS
+            QLOLA SPACE
           </h1>
           <div className="h-[1px] w-8 bg-amber-500/40 hidden sm:block" />
         </div>
@@ -79,7 +79,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {isAllSquadsDropdownOpen && (
               <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-72 max-h-[60vh] overflow-y-auto bg-[#0b0e17]/95 backdrop-blur-2xl border border-slate-800 rounded-2xl shadow-2xl p-1.5 z-50 space-y-1">
                 <div className="px-3 py-1.5 text-[9px] font-mono font-bold uppercase tracking-wider text-slate-500 border-b border-slate-800">
-                  DAFTAR 10 SQUAD BRI
+                  DAFTAR {squads.length} SQUAD BRI
                 </div>
                 {/* Reset: show every squad again */}
                 <button

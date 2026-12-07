@@ -28,7 +28,13 @@ interface OfficeSceneProps {
   focusActiveSquad?: boolean;
   isAsleep?: boolean;
   graphicMode?: GraphicMode;
+  /** Incremented on each squad pick, so re-picking the same squad still pans to it. */
+  squadFocusRequest?: number;
+  /** Incremented on each Reset View, which flies the camera back to its start pose. */
+  resetViewRequest?: number;
 }
+
+const HOME_CAMERA_POSITION: Vec3 = [22, 24, 25];
 
 export const OfficeScene: React.FC<OfficeSceneProps> = ({
   squads,
@@ -41,6 +47,8 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
   filterMode,
   isAsleep = false,
   graphicMode = 'quality',
+  squadFocusRequest = 0,
+  resetViewRequest = 0,
 }) => {
   // Initial orbit pivot only. Later moves are animated by <CameraFocus>, so this
   // must stay constant (a changing `target` prop would snap the camera).
@@ -81,9 +89,15 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
 
   // Unassigned desks show with the full room, and drop out under a filter like
   // every other non-matching desk.
+  // A vacant desk at a spot a member now sits at is dropped, so no two desks overlap.
+  const freeVacantDesks = useMemo(() => {
+    const taken = new Set(squads.flatMap((s) => s.members).map((m) => `${m.deskPosition[0]},${m.deskPosition[2]}`));
+    return VACANT_DESKS.filter((d) => !taken.has(`${d.deskPosition[0]},${d.deskPosition[2]}`));
+  }, [squads]);
   const deskSpots = useMemo(
-    () => (filterMode === 'BLOCKERS' || filterMode === 'IDLE' ? visibleMembers : [...visibleMembers, ...VACANT_DESKS]),
-    [filterMode, visibleMembers]
+    () =>
+      filterMode === 'BLOCKERS' || filterMode === 'IDLE' ? visibleMembers : [...visibleMembers, ...freeVacantDesks],
+    [filterMode, visibleMembers, freeVacantDesks]
   );
   const deskCapacity = capacity + VACANT_DESKS.length;
 
@@ -115,7 +129,7 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
         // PCFSoftShadowMap was removed in three r18x (it silently falls back to
         // PCFShadowMap with a console warning), so request PCF explicitly.
         shadows={isPerformance ? false : { type: THREE.PCFShadowMap }}
-        camera={{ position: [22, 24, 25], fov: 42, near: 0.1, far: 160 }}
+        camera={{ position: HOME_CAMERA_POSITION, fov: 42, near: 0.1, far: 160 }}
         onPointerMissed={() => {
           onClearSelection();
         }}
@@ -168,6 +182,10 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
           personPoint={personPoint}
           squadKey={selectedSquad?.id ?? null}
           squadPoint={squadPoint}
+          squadRequest={squadFocusRequest}
+          homePosition={HOME_CAMERA_POSITION}
+          homeTarget={initialTarget}
+          resetRequest={resetViewRequest}
           coveredRightPx={selectedEmployee ? MEMBER_DRAWER_WIDTH : 0}
         />
 
@@ -175,6 +193,7 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
         <OfficeFloor
           squads={squads}
           onSelectSquad={onSelectSquad}
+          onClearSelection={onClearSelection}
           selectedSquadId={selectedSquad?.id || null}
         />
         <BriDecor />

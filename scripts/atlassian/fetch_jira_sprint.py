@@ -60,7 +60,12 @@ def pick_sprints(jira, board_id: int, sprint_ids: list | None, closed: int, futu
         if missing:
             print(f"[WARN] Sprint(s) not on board {board_id}: {sorted(missing)}")
         return found
-    by_state = lambda st: [s for s in sprints if str(s.get("state", "")).lower() == st]  # noqa: E731
+    by_state = lambda st: [  # noqa: E731
+        s
+        for s in sprints
+        if str(s.get("state", "")).lower() == st
+        and int(s.get("originBoardId") or board_id) == board_id
+    ]
     recent_closed = sorted(by_state("closed"), key=lambda s: int(s["id"]), reverse=True)[:closed]
     return by_state("active") + (by_state("future") if future else []) + recent_closed
 

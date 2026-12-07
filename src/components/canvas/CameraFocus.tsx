@@ -27,6 +27,12 @@ interface CameraFocusProps {
   /** Changes whenever a different squad is selected. */
   squadKey: string | null;
   squadPoint: Vec3 | null;
+  /** Changes on every explicit squad pick (also when re-picking the same squad). */
+  squadRequest: number;
+  /** Start pose of the camera, restored on every `resetRequest` change. */
+  homePosition: Vec3;
+  homeTarget: Vec3;
+  resetRequest: number;
   /** Width (px) of the drawer covering the right side of the canvas; 0 = closed. */
   coveredRightPx: number;
 }
@@ -44,6 +50,10 @@ export const CameraFocus: React.FC<CameraFocusProps> = ({
   personPoint,
   squadKey,
   squadPoint,
+  squadRequest,
+  homePosition,
+  homeTarget,
+  resetRequest,
   coveredRightPx,
 }) => {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -53,8 +63,8 @@ export const CameraFocus: React.FC<CameraFocusProps> = ({
   const flight = useRef<{ target: THREE.Vector3; position: THREE.Vector3 } | null>(null);
   const viewOffset = useRef(0);
   // Latest points, read by the effects below without re-triggering them.
-  const points = useRef({ personPoint, squadPoint, personKey });
-  points.current = { personPoint, squadPoint, personKey };
+  const points = useRef({ personPoint, squadPoint, personKey, homePosition, homeTarget });
+  points.current = { personPoint, squadPoint, personKey, homePosition, homeTarget };
 
   // Fly to a newly selected person.
   useEffect(() => {
@@ -74,7 +84,15 @@ export const CameraFocus: React.FC<CameraFocusProps> = ({
     if (!squadKey || !p || !controls || points.current.personKey) return;
     const target = new THREE.Vector3(p[0], p[1], p[2]);
     flight.current = { target, position: target.clone().add(_offset.subVectors(camera.position, controls.target)) };
-  }, [squadKey, controls, camera]);
+  }, [squadKey, squadRequest, controls, camera]);
+
+  // Reset View: fly back to the start pose. Declared after the squad effect so
+  // it wins when a reset also changes the selected squad.
+  useEffect(() => {
+    if (resetRequest === 0 || !controls) return;
+    const { homePosition: p, homeTarget: t } = points.current;
+    flight.current = { target: new THREE.Vector3(...t), position: new THREE.Vector3(...p) };
+  }, [resetRequest, controls]);
 
   // User takes over -> stop the flight.
   useEffect(() => {
