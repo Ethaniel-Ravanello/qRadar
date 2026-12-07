@@ -51,6 +51,16 @@ export interface DocumentApprovals {
 export interface SquadMetrics {
   totalStoryPoints: number;
   completedStoryPoints: number;
+  totalStories?: number;
+  completedStories?: number;
+  totalSubtasks?: number;
+  completedSubtasks?: number;
+  unlabeledDefects?: number;
+  epicsTotal?: number;
+  epicsWithConfluence?: number;
+  totalTestCases?: number;
+  sprintState?: string | null;
+  sprintDaysLeft?: number | null;
   defects: {
     p1: number;
     p2: number;

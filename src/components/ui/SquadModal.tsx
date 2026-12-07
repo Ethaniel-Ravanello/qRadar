@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   X,
   FileCheck2,
@@ -23,11 +23,21 @@ export const SquadModal: React.FC<SquadModalProps> = ({
   onClose,
   onApproveStep,
 }) => {
+  useEffect(() => {
+    if (!squad) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [squad, onClose]);
+
   if (!squad) return null;
 
-  const spPercent = Math.round(
-    (squad.metrics.completedStoryPoints / squad.metrics.totalStoryPoints) * 100
-  );
+  const hasSubtasks = (squad.metrics.totalSubtasks ?? 0) > 0;
+  const progressDone = hasSubtasks ? squad.metrics.completedSubtasks! : squad.metrics.completedStoryPoints;
+  const progressTotal = hasSubtasks ? squad.metrics.totalSubtasks! : squad.metrics.totalStoryPoints;
+  const spPercent = progressTotal > 0 ? Math.round((progressDone / progressTotal) * 100) : 0;
 
   const handleCelebrate = () => {
     confetti({
@@ -45,8 +55,17 @@ export const SquadModal: React.FC<SquadModalProps> = ({
     squad.metrics.approvals.rfcDeployment;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Governance ${squad.name}`}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      >
         {/* Modal Header */}
         <div
           className="p-6 border-b border-slate-800 flex items-start justify-between relative"
@@ -95,14 +114,16 @@ export const SquadModal: React.FC<SquadModalProps> = ({
             <p className="text-sm font-semibold text-slate-100">{squad.sprintGoal}</p>
           </div>
 
-          {/* Story Points & Sprint Burndown Progress */}
+          {/* Story Points & Sprint Sub-task Progress */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-bold text-slate-300 uppercase tracking-wider">
-                Sprint Story Points Completion
+                {hasSubtasks ? 'Sprint Sub-task & Story Progress' : 'Sprint Story Points Completion'}
               </span>
               <span className="font-mono font-bold text-sky-400 text-sm">
-                {squad.metrics.completedStoryPoints} / {squad.metrics.totalStoryPoints} SP ({spPercent}%)
+                {hasSubtasks
+                  ? `${progressDone} / ${progressTotal} Sub-task (${spPercent}%) · ${squad.metrics.completedStoryPoints}/${squad.metrics.totalStoryPoints} SP`
+                  : `${squad.metrics.completedStoryPoints} / ${squad.metrics.totalStoryPoints} SP (${spPercent}%)`}
               </span>
             </div>
 
@@ -289,7 +310,7 @@ export const SquadModal: React.FC<SquadModalProps> = ({
               </div>
 
               <div className="text-[11px] text-slate-400 flex items-center justify-between pt-2 border-t border-slate-700/60">
-                <span>SonarQube Coverage:</span>
+                <span>{hasSubtasks ? 'Task & QA Completion:' : 'SonarQube Coverage:'}</span>
                 <span className="font-mono font-bold text-slate-200">
                   {squad.metrics.pipeline.sonarCoverage}%
                 </span>

@@ -22,19 +22,60 @@ const sprintModules = import.meta.glob<JiraSprintExport>('/scripts/atlassian/out
   import: 'default',
 });
 
-/** Sprint breakdowns, newest first (future > active > closed by start date). */
+const STATE_RANK: Record<string, number> = { active: 0, closed: 1, future: 2 };
+
+/**
+ * Sprint breakdowns ordered so `active` sprints always come first, then most
+ * recent dated sprints (pushing undated "Test Plan"/"Surrounding" future buckets last).
+ */
 export const sprintExports: JiraSprintExport[] = Object.values(sprintModules).sort((a, b) => {
-  const start = (s: JiraSprintExport) => (s.sprint.startDate ? Date.parse(s.sprint.startDate) : Infinity);
+  const stateDiff =
+    (STATE_RANK[a.sprint.state?.toLowerCase() ?? ''] ?? 3) -
+    (STATE_RANK[b.sprint.state?.toLowerCase() ?? ''] ?? 3);
+  if (stateDiff !== 0) return stateDiff;
+  const start = (s: JiraSprintExport) => (s.sprint.startDate ? Date.parse(s.sprint.startDate) : -Infinity);
   return start(b) - start(a) || b.sprint.id - a.sprint.id;
 });
 
+/**
+ * Sprints belonging to a squad's Jira board. Always prefer `sprint.boardId`
+ * (`originBoardId` in Jira) over top-level `boardId`, because cross-board issues
+ * can cause a shared sprint file's top-level `boardId` to be overwritten.
+ */
+export const getBoardSprints = (boardId: number): JiraSprintExport[] =>
+  sprintExports.filter((e) => (e.sprint.boardId ?? e.boardId) === boardId);
+
+/** Active sprint for a board, or its most recent sprint with stories when between sprints. */
+export const getPrimarySprint = (boardId: number): JiraSprintExport | undefined => {
+  const list = getBoardSprints(boardId);
+  return (
+    list.find((e) => e.sprint.state?.toLowerCase() === 'active') ??
+    list.find((e) => e.stories.length > 0) ??
+    list[0]
+  );
+};
+
 const confluenceModule = Object.values(
-  import.meta.glob<{ epics: Record<string, ConfluenceEpic> }>('/scripts/atlassian/output/confluence.json', {
-    eager: true,
-    import: 'default',
-  })
+  import.meta.glob<{ generatedAt?: string; epics: Record<string, ConfluenceEpic> }>(
+    '/scripts/atlassian/output/confluence.json',
+    {
+      eager: true,
+      import: 'default',
+    }
+  )
 )[0];
 
 /** Confluence QA documents + test-case metrics for an epic (from confluence.json). */
 export const getConfluenceEpic = (epicKey: string | null): ConfluenceEpic | undefined =>
   epicKey ? confluenceModule?.epics[epicKey] : undefined;
+
+/** Latest Atlassian export timestamp across sprint, user, and Confluence files. */
+export const latestSyncIso: string | null = (() => {
+  const stamps = [
+    ...sprintExports.map((s) => s.generatedAt),
+    ...Object.values(modules).map((u) => u.generatedAt),
+    ...(confluenceModule?.generatedAt ? [confluenceModule.generatedAt] : []),
+  ].filter(Boolean);
+  if (stamps.length === 0) return null;
+  return stamps.sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+})();

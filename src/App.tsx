@@ -69,12 +69,15 @@ export const App: React.FC = () => {
 
   const handleSelectEmployeeById = useCallback(
     (empId: string) => {
-      const emp = selectedSquad.members.find((m) => m.id === empId);
-      if (emp) {
-        handleSelectEmployee(emp);
+      for (const sq of squads) {
+        const emp = sq.members.find((m) => m.id === empId);
+        if (emp) {
+          handleSelectEmployee(emp);
+          return;
+        }
       }
     },
-    [selectedSquad, handleSelectEmployee]
+    [squads, handleSelectEmployee]
   );
 
   // Select squad (from dropdown) -> focus the scene on just that squad
@@ -205,9 +208,15 @@ export const App: React.FC = () => {
     ? squads.find((s) => s.members.some((m) => m.id === selectedEmployee.id)) || selectedSquad
     : selectedSquad;
 
+  const totalMembers = squads.reduce((sum, s) => sum + s.members.length, 0);
+  const totalBlockers = squads.reduce(
+    (sum, s) => sum + s.members.filter((m) => m.isBlocker).length,
+    0
+  );
+
   return (
     <main className="w-screen h-screen relative overflow-hidden bg-[#07090e] font-sans select-none">
-      {/* Top Header: Golden Monospace HQ Title & Squad Pills (Hermes & Slytherin) */}
+      {/* Top Header: Golden Monospace HQ Title & Squad Selector */}
       <Navbar
         squads={squads}
         activeSquad={selectedSquad}
@@ -218,19 +227,26 @@ export const App: React.FC = () => {
         onGraphicModeChange={handleGraphicModeChange}
       />
 
-      {/* Left Vertical Toolbar (Matching Reference Image) */}
+      {/* Left Vertical Toolbar */}
       <LeftToolbar
         onResetView={handleResetView}
         filterMode={filterMode}
         onFilterChange={setFilterMode}
+        blockerCount={totalBlockers}
         soundEnabled={soundEnabled}
         onToggleSound={toggleSound}
-        onOpenPlaybooks={() => setIsPlaybookOpen(true)}
+        isPlaybookOpen={isPlaybookOpen}
+        onTogglePlaybooks={() => setIsPlaybookOpen((prev) => !prev)}
+        onOpenSquadModal={() => setModalSquad(selectedSquad)}
       />
 
-      {/* Right Headquarters Command & Playbooks Panel (Matching Reference Image) */}
+      {/* Right Headquarters Summary & Playbooks Panel */}
       <PlaybookSidebar
+        squads={squads}
         squad={selectedSquad}
+        isSquadFiltered={isSquadFocused}
+        onSelectSquad={handleSelectSquad}
+        onClearSquadFilter={handleClearSquadFilter}
         onOpenSquadModal={() => setModalSquad(selectedSquad)}
         onSelectEmployeeById={handleSelectEmployeeById}
         isOpen={isPlaybookOpen}
@@ -281,9 +297,10 @@ export const App: React.FC = () => {
 
       {/* Bottom Minimalist Status Bar */}
       <BottomControls
+        squadCount={squads.length}
+        memberCount={totalMembers}
+        blockerCount={totalBlockers}
         onResetView={handleResetView}
-        soundEnabled={soundEnabled}
-        onToggleSound={toggleSound}
         onOpenSquadModal={() => setModalSquad(selectedSquad)}
       />
 

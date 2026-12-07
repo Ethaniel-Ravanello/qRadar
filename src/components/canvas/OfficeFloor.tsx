@@ -42,6 +42,11 @@ interface SquadPodsProps {
 /** Squads in rows 1-6 sit at this zone X and own an inner pod; rows 7-10 do not. */
 const INNER_POD_ZONE_X = 11.5;
 
+const shortSprintLabel = (sprint: string): string => {
+  const m = /sprint\s+\d+/i.exec(sprint);
+  return m ? m[0] : sprint;
+};
+
 /** Row number from the squad name ("Row 4: ..."), so removed rows do not shift labels. */
 const rowNumberOf = (squad: Squad, fallbackIdx: number): number => {
   const m = /^Row (\d+)/.exec(squad.name);
@@ -139,7 +144,10 @@ const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, selectedSq
                     <span>•</span>
                     <span>{squad.alias.toUpperCase()}</span>
                     <span>•</span>
-                    <span>{squad.sprint.split(' ')[0]}</span>
+                    <span>{shortSprintLabel(squad.sprint).toUpperCase()}</span>
+                    {squad.members.some((m) => m.isBlocker) && (
+                      <span className="w-2 h-2 rounded-full bg-red-300 animate-ping" />
+                    )}
                   </div>
                 </Html>
               </group>

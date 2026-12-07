@@ -81,9 +81,15 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
 
   // Unassigned desks show with the full room, and drop out under a filter like
   // every other non-matching desk.
+  // A vacant desk at a spot a member now sits at is dropped, so no two desks overlap.
+  const freeVacantDesks = useMemo(() => {
+    const taken = new Set(squads.flatMap((s) => s.members).map((m) => `${m.deskPosition[0]},${m.deskPosition[2]}`));
+    return VACANT_DESKS.filter((d) => !taken.has(`${d.deskPosition[0]},${d.deskPosition[2]}`));
+  }, [squads]);
   const deskSpots = useMemo(
-    () => (filterMode === 'BLOCKERS' || filterMode === 'IDLE' ? visibleMembers : [...visibleMembers, ...VACANT_DESKS]),
-    [filterMode, visibleMembers]
+    () =>
+      filterMode === 'BLOCKERS' || filterMode === 'IDLE' ? visibleMembers : [...visibleMembers, ...freeVacantDesks],
+    [filterMode, visibleMembers, freeVacantDesks]
   );
   const deskCapacity = capacity + VACANT_DESKS.length;
 

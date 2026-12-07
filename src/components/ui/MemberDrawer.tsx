@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   AlertTriangle,
   CheckCircle,
   Send,
+  Check,
   GitBranch,
   GitPullRequest,
   ShieldCheck,
@@ -16,7 +17,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import type { Employee, Squad } from '../../types';
-import { getJiraExport, sprintExports } from '../../data/jiraData';
+import { getBoardSprints, getJiraExport, sprintExports } from '../../data/jiraData';
 import { buildPersonTree, stageOf, type EpicNode } from '../../data/sprintBreakdown';
 import { UNKNOWN_PN } from '../../data/realSquads';
 import { JiraSections } from './JiraSections';
@@ -96,15 +97,26 @@ const DrawerContent: React.FC<Omit<MemberDrawerProps, 'employee'> & { employee: 
   // Only the sprints of this person's squad board (all sprints for mock squads without a board).
   const boardId = squad?.boardId;
   const boardSprints = useMemo(
-    () =>
-      boardId === undefined
-        ? sprintExports
-        : sprintExports.filter((e) => e.boardId === boardId || e.sprint.boardId === boardId),
+    () => (boardId === undefined ? sprintExports : getBoardSprints(boardId)),
     [boardId]
   );
   const defaultSprintId = (boardSprints.find((e) => e.sprint.state?.toLowerCase() === 'active') ?? boardSprints[0])
     ?.sprint.id;
   const [sprintId, setSprintId] = useState(defaultSprintId);
+  const [pingCopied, setPingCopied] = useState(false);
+
+  const handleCopyPing = async () => {
+    const msg = `Halo ${employee.name} (PN ${pn}), mohon update terkait status di Squad ${
+      squad?.alias ?? '-'
+    }: "${employee.speechBubble}". Terima kasih!`;
+    try {
+      await navigator.clipboard.writeText(msg);
+      setPingCopied(true);
+      window.setTimeout(() => setPingCopied(false), 2000);
+    } catch {
+      setPingCopied(false);
+    }
+  };
   const sprintData = boardSprints.find((e) => e.sprint.id === sprintId) ?? boardSprints[0];
   const tree = useMemo(() => (sprintData ? buildPersonTree(sprintData, pn) : []), [sprintData, pn]);
   const stats = useMemo(() => summarize(tree), [tree]);
@@ -168,6 +180,7 @@ const DrawerContent: React.FC<Omit<MemberDrawerProps, 'employee'> & { employee: 
             </div>
             <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => onResolveBlocker(employee.id)}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
               >
@@ -175,13 +188,27 @@ const DrawerContent: React.FC<Omit<MemberDrawerProps, 'employee'> & { employee: 
                 Resolve blocker
               </button>
               <button
-                onClick={() => alert(`Mengirim pesan Slack/Teams ke ${employee.name} (PN ${pn})...`)}
+                type="button"
+                onClick={handleCopyPing}
+                title="Salin pesan follow-up ke clipboard untuk MS Teams / WhatsApp"
                 className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer"
               >
-                <Send className="w-4 h-4 text-sky-400" aria-hidden="true" />
-                Ping
+                {pingCopied ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                    <span className="text-emerald-300">Pesan disalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 text-sky-400" aria-hidden="true" />
+                    <span>Salin Ping</span>
+                  </>
+                )}
               </button>
             </div>
+            <span role="status" className="sr-only">
+              {pingCopied ? 'Pesan follow-up disalin ke clipboard' : ''}
+            </span>
           </div>
         ) : (
           <p className="truncate text-xs italic text-slate-500" title={employee.speechBubble}>
@@ -400,6 +427,15 @@ export const MemberDrawer: React.FC<MemberDrawerProps> = ({ employee, squad, onC
   }
   const isOpen = Boolean(employee);
   const displayEmployee = employee || cachedEmployee;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   return (
     <aside
