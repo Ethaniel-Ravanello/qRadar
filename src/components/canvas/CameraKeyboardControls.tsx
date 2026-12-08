@@ -31,7 +31,8 @@ const KEY_MAP: Record<string, Action> = {
 
 // Keep the pivot inside the office (stadium floor is ~±18.4 x ±37.9).
 const BOUNDS = {
-  min: new THREE.Vector3(-20, 0, -40),
+  // x: the room ends at its west wall (OfficeFloor ROOM_WEST_X = -6).
+  min: new THREE.Vector3(-6, 0, -40),
   max: new THREE.Vector3(20, 30, 40),
 };
 

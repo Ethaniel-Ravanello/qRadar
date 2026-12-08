@@ -110,7 +110,9 @@ export interface JiraIssue {
   url: string;
   summary: string | null;
   type: string | null;
-  isSubtask: boolean;
+  // isSubtask, sprints, resolution, created and updated are in the exports but
+  // dropped from the web bundle by vite.config.ts (nothing in the UI reads them).
+  isSubtask?: boolean;
   status: string | null;
   /** Jira status category key: 'new' | 'indeterminate' | 'done'. */
   statusCategory: string | null;
@@ -118,12 +120,12 @@ export interface JiraIssue {
   assignee: JiraPerson | null;
   reporter: JiraPerson | null;
   storyPoints: number | null;
-  sprints: string[];
+  sprints?: string[];
   epicLink: string | null;
   parent: string | null;
-  resolution: string | null;
-  created: string | null;
-  updated: string | null;
+  resolution?: string | null;
+  created?: string | null;
+  updated?: string | null;
   /** Missing in exports made before labels were fetched. */
   labels?: string[];
   /** Only on defectsAndSubtasks: how the user relates to the issue. */

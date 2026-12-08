@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, AdaptiveDpr, AdaptiveEvents } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Squad, Employee, GraphicMode } from '../../types';
@@ -35,6 +35,24 @@ interface OfficeSceneProps {
 }
 
 const HOME_CAMERA_POSITION: Vec3 = [22, 24, 25];
+
+/**
+ * Walls, desks and decor cast shadows; avatars don't, and the light never moves.
+ * So instead of re-rendering the shadow map every frame, render it on the next
+ * frame after `version` changes (desk buffers are written in layout effects,
+ * which run before this effect). No-op when shadows are off.
+ */
+const StaticShadows: React.FC<{ version: unknown }> = ({ version }) => {
+  // Read the renderer through get() inside the effect: it is a three.js object
+  // configured imperatively, not React state.
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    const { shadowMap } = get().gl;
+    shadowMap.autoUpdate = false;
+    shadowMap.needsUpdate = true;
+  }, [get, version]);
+  return null;
+};
 
 export const OfficeScene: React.FC<OfficeSceneProps> = ({
   squads,
@@ -172,6 +190,9 @@ export const OfficeScene: React.FC<OfficeSceneProps> = ({
           minDistance={5}
           maxDistance={65}
         />
+
+        {/* Every shadow caster is static: draw the shadow map once, then only when desks change */}
+        <StaticShadows version={deskSpots} />
 
         {/* WASD = move, Space = up, Shift = down (moves camera + orbit pivot) */}
         <CameraKeyboardControls enabled={!isAsleep} />
