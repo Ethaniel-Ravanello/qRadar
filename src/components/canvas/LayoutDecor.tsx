@@ -53,18 +53,44 @@ const LOCKER_DEPTH = 0.45;
 /** Lockers stand against the wall on the Row 4 side (z smaller than the wall). */
 const LOCKER_FRONT_Z = WALL_Z - WALL_THICKNESS / 2 - LOCKER_DEPTH;
 
-const lockerBank = (x: number): PartSpec[] => {
-  const centerZ = LOCKER_FRONT_Z + LOCKER_DEPTH / 2;
-  const doorZ = LOCKER_FRONT_Z - 0.01; // door panel sits just proud of the body
+/** One locker whose door is at `frontZ` and faces `dir` along z (-1 = -z, +1 = +z). */
+const lockerBank = (x: number, frontZ = LOCKER_FRONT_Z, dir: 1 | -1 = -1): PartSpec[] => {
+  const centerZ = frontZ - (dir * LOCKER_DEPTH) / 2;
+  const doorZ = frontZ + dir * 0.01; // door panel sits just proud of the body
   const parts: PartSpec[] = [
     box([LOCKER_WIDTH - 0.02, LOCKER_HEIGHT, LOCKER_DEPTH], [x, LOCKER_HEIGHT / 2, centerZ], C.lockerBody),
     box([LOCKER_WIDTH - 0.06, LOCKER_HEIGHT - 0.1, 0.02], [x, LOCKER_HEIGHT / 2, doorZ], C.lockerDoor),
     // Handle on the right side of the door.
-    box([0.035, 0.16, 0.035], [x + 0.15, 0.95, doorZ - 0.02], C.lockerHandle),
+    box([0.035, 0.16, 0.035], [x + 0.15, 0.95, doorZ + dir * 0.02], C.lockerHandle),
   ];
   // Three vent slits near the top of the door.
   for (const y of [1.62, 1.55, 1.48]) {
-    parts.push(box([0.28, 0.02, 0.01], [x, y, doorZ - 0.012], C.lockerVent));
+    parts.push(box([0.28, 0.02, 0.01], [x, y, doorZ + dir * 0.012], C.lockerVent));
+  }
+  return parts;
+};
+
+/**
+ * Wall + lockers behind Row 1, outer pod, window-side two desk columns only
+ * (x 14.6..17.8). The wall sits between Row 1's rear chairs (end near z ~20.1)
+ * and the lockers; locker doors face away from the desks, toward +z.
+ */
+const BACK_LOCKER_SPAN: [number, number] = [14.6, 17.8];
+const BACK_LOCKER_BACK_Z = 20.3;
+
+const backLockers = (): PartSpec[] => {
+  const [x0, x1] = BACK_LOCKER_SPAN;
+  const length = x1 - x0;
+  const cx = (x0 + x1) / 2;
+  const wallZ = BACK_LOCKER_BACK_Z - WALL_THICKNESS / 2;
+  const count = Math.floor(length / LOCKER_WIDTH);
+  const start = cx - (count * LOCKER_WIDTH) / 2 + LOCKER_WIDTH / 2;
+  const parts: PartSpec[] = [
+    box([length, WALL_HEIGHT, WALL_THICKNESS], [cx, WALL_HEIGHT / 2, wallZ], C.wall),
+    box([length, 0.05, WALL_THICKNESS + 0.04], [cx, WALL_HEIGHT + 0.025, wallZ], C.wallCap),
+  ];
+  for (let i = 0; i < count; i++) {
+    parts.push(...lockerBank(start + i * LOCKER_WIDTH, BACK_LOCKER_BACK_Z + LOCKER_DEPTH, 1));
   }
   return parts;
 };
@@ -138,7 +164,7 @@ const pantryTable = (): PartSpec[] => {
   return parts;
 };
 
-const geoLayout = mergeParts([...partition(WALL_Z, true), ...partition(BACK_WALL_Z, false), ...pantryTable()], true);
+const geoLayout = mergeParts([...partition(WALL_Z, true), ...partition(BACK_WALL_Z, false), ...backLockers(), ...pantryTable()], true);
 const matLayout = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 
 const LayoutDecorComponent: React.FC = () => (
