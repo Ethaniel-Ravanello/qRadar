@@ -103,9 +103,9 @@ const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, onClearSel
               </mesh>
             )}
 
-            {/* B. OUTER POD CARPET MAT (8 Meja Berhadapan Deket Jendela / 4x2 at X = 13.0) */}
-            <mesh position={[13.0, 0.008, cz]}>
-              <boxGeometry args={[6.4, 0.01, 2.2]} />
+            {/* B. OUTER POD CARPET MAT (10 Meja Berhadapan Deket Jendela / 5x2, x 9.8..17.8) */}
+            <mesh position={[13.8, 0.008, cz]}>
+              <boxGeometry args={[8.0, 0.01, 2.2]} />
               <meshStandardMaterial
                 color={isSelected ? '#cbd5e1' : '#e2e8f0'}
                 roughness={0.7}
@@ -423,7 +423,7 @@ const StaticOfficeComponent: React.FC<StaticOfficeProps> = ({ squadZ }) => {
 
       {/* EAST WALK PATHS (clear lanes along Z, no furniture inside them):
           core face x=2.62 | MAIN 2.8–5.0 | inner pod 5.2–8.4 | MIDDLE 8.5–9.7 |
-          outer pod 9.8–16.2 | WINDOW 16.4–18.1 | window sill x≈18.27 */}
+          outer pod 9.8–17.8 (5 desks) | WINDOW lane 16.4–18.1 | window sill x≈18.27 */}
       <WalkPath x={3.9} width={2.2} />
 
       {/* POD PARTITION WALL: one continuous wall between the Main Walk Path and
