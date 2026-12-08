@@ -7,14 +7,26 @@ interface WebkitWindow {
   webkitAudioContext?: typeof AudioContext;
 }
 
+// Reuse one AudioContext across all UI interactions (browsers cap active contexts).
+let sharedAudioCtx: AudioContext | null = null;
+
+const getAudioContext = (): AudioContext | null => {
+  if (sharedAudioCtx && sharedAudioCtx.state !== 'closed') return sharedAudioCtx;
+  const AudioCtx =
+    window.AudioContext || (window as unknown as WebkitWindow).webkitAudioContext;
+  if (!AudioCtx) return null;
+  sharedAudioCtx = new AudioCtx();
+  return sharedAudioCtx;
+};
+
 // Lightweight synthesized Web Audio effects (no asset files required).
 const playSoundEffect = (type: SoundEffectType) => {
   try {
-    const AudioCtx =
-      window.AudioContext || (window as unknown as WebkitWindow).webkitAudioContext;
-    if (!AudioCtx) return;
-
-    const ctx = new AudioCtx();
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);

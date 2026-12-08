@@ -1,5 +1,6 @@
 import React from 'react';
 import { Moon, Zap, MousePointerClick, Activity } from 'lucide-react';
+import { AFK_TIMEOUT_MS } from '../../hooks/useEcoMode';
 
 interface EcoModeOverlayProps {
   isAsleep: boolean;
@@ -71,7 +72,7 @@ export const EcoModeOverlay: React.FC<EcoModeOverlayProps> = ({
         </button>
 
         <span className="text-[10px] text-slate-500 font-medium">
-          Auto sleep aktif setelah 30 detik tanpa aktivitas atau saat beralih tab.
+          Auto sleep aktif setelah {AFK_TIMEOUT_MS / 60000} menit tanpa aktivitas atau saat beralih tab.
         </span>
       </div>
     </div>

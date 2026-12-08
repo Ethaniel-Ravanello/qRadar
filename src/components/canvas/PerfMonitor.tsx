@@ -189,7 +189,7 @@ export const PerfPanel: React.FC = () => {
     <div
       role="status"
       aria-label="3D performance monitor"
-      className="absolute bottom-3 right-3 z-50 w-44 rounded-lg border border-slate-700 bg-black/80 p-2 font-mono text-[11px] text-slate-200 shadow-xl pointer-events-none select-none"
+      className="absolute bottom-14 left-6 z-20 w-44 rounded-lg border border-slate-700 bg-black/80 p-2 font-mono text-[11px] text-slate-200 shadow-xl pointer-events-none select-none"
     >
       <div className="mb-1 flex items-baseline justify-between">
         <span className="text-slate-400">FPS</span>

@@ -45,12 +45,21 @@ export interface DocumentApprovals {
   sitSignOff: boolean;
   uatSignOff: boolean;
   secmanSignOff: boolean;
-  rfcDeployment: boolean;
 }
 
 export interface SquadMetrics {
   totalStoryPoints: number;
   completedStoryPoints: number;
+  totalStories?: number;
+  completedStories?: number;
+  totalSubtasks?: number;
+  completedSubtasks?: number;
+  unlabeledDefects?: number;
+  epicsTotal?: number;
+  epicsWithConfluence?: number;
+  totalTestCases?: number;
+  sprintState?: string | null;
+  sprintDaysLeft?: number | null;
   defects: {
     p1: number;
     p2: number;
@@ -73,6 +82,8 @@ export interface Squad {
   sprintGoal: string;
   zoneCenter: [number, number, number];
   zoneColor: string;
+  /** Jira board of the squad (real squads from squads.json). */
+  boardId?: number;
   metrics: SquadMetrics;
   members: Employee[];
 }
@@ -152,4 +163,31 @@ export interface JiraSprintExport {
   subtasks: JiraIssue[];
   /** "Defect Task" children of stories (parent = story key). */
   defects: JiraIssue[];
+}
+
+/** scripts/atlassian/fetch_confluence_tc.py -> output/confluence.json */
+export type ConfluencePhaseName = 'SIT' | 'UAT' | 'Pilot' | 'Rollout';
+
+export interface ConfluencePage {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface ConfluencePhase extends ConfluencePage {
+  phase: ConfluencePhaseName;
+  order: number;
+  /** "Test cases executed N (P%)"; null when the page doesn't state it. */
+  testCases: number | null;
+  testCasesPct: number | null;
+  /** "Critical defects N (P%)"; count may be null when only a % is written. */
+  criticalDefects: number | null;
+  criticalDefectsPct: number | null;
+  metricsSection: boolean;
+}
+
+export interface ConfluenceEpic {
+  epic: string;
+  rootPage: ConfluencePage | null;
+  phases: ConfluencePhase[];
 }

@@ -1,6 +1,9 @@
 import type { Squad, Playbook } from '../types';
+import { buildRealSquads } from './realSquads';
 
-export const INITIAL_SQUADS: Squad[] = [
+// Mock squads: floor layout templates (zones, desk positions) and the fallback
+// data when scripts/atlassian/squads.json is absent. See realSquads.ts.
+const TEMPLATE_SQUADS: Squad[] = [
   {
     "id": "squad-hermes",
     "name": "Row 1: Squad Red (Developer)",
@@ -26,8 +29,7 @@ export const INITIAL_SQUADS: Squad[] = [
         "brd": true,
         "sitSignOff": true,
         "uatSignOff": true,
-        "secmanSignOff": false,
-        "rfcDeployment": false
+        "secmanSignOff": false
       },
       "pipeline": {
         "stage": "SECMAN",
@@ -51,12 +53,12 @@ export const INITIAL_SQUADS: Squad[] = [
         ],
         "rotationY": 3.141592653589793,
         "status": "active",
-        "speechBubble": "Sprint 28 on-track! Target RFC deployment weekend ini siap.",
+        "speechBubble": "Sprint 28 on-track! Target deployment weekend ini siap.",
         "isBlocker": false,
         "jiraTickets": [
           {
             "key": "HER-101",
-            "title": "Task: Sprint 28 on-track! Target RFC deployment wee",
+            "title": "Task: Sprint 28 on-track! Target deployment weekend",
             "status": "In Progress",
             "storyPoints": 5,
             "priority": "High"
@@ -121,12 +123,12 @@ export const INITIAL_SQUADS: Squad[] = [
         ],
         "rotationY": 0,
         "status": "active",
-        "speechBubble": "📋 RFC CAB release governance checklist & deployment plan ready.",
+        "speechBubble": "📋 Release checklist & deployment plan ready.",
         "isBlocker": false,
         "jiraTickets": [
           {
             "key": "HER-103",
-            "title": "Task: 📋 RFC CAB release governance checklist & dep",
+            "title": "Task: 📋 Release checklist & deployment plan ready",
             "status": "In Progress",
             "storyPoints": 5,
             "priority": "High"
@@ -483,8 +485,7 @@ export const INITIAL_SQUADS: Squad[] = [
         "brd": true,
         "sitSignOff": true,
         "uatSignOff": false,
-        "secmanSignOff": false,
-        "rfcDeployment": false
+        "secmanSignOff": false
       },
       "pipeline": {
         "stage": "SIT",
@@ -940,8 +941,7 @@ export const INITIAL_SQUADS: Squad[] = [
         "brd": true,
         "sitSignOff": true,
         "uatSignOff": false,
-        "secmanSignOff": false,
-        "rfcDeployment": false
+        "secmanSignOff": false
       },
       "pipeline": {
         "stage": "DEV",
@@ -1397,8 +1397,7 @@ export const INITIAL_SQUADS: Squad[] = [
         "brd": true,
         "sitSignOff": true,
         "uatSignOff": true,
-        "secmanSignOff": false,
-        "rfcDeployment": false
+        "secmanSignOff": false
       },
       "pipeline": {
         "stage": "UAT",
@@ -1831,6 +1830,9 @@ export const INITIAL_SQUADS: Squad[] = [
   }
 ];
 
+/** Real QLA squads (testers only) when configured, otherwise the mock squads. */
+export const INITIAL_SQUADS: Squad[] = buildRealSquads(TEMPLATE_SQUADS) ?? TEMPLATE_SQUADS;
+
 export const PLAYBOOK_TEMPLATES: Playbook[] = [
   {
     "id": "daily-briefing",
@@ -1860,7 +1862,7 @@ export const PLAYBOOK_TEMPLATES: Playbook[] = [
     "id": "weekly-progress-report",
     "title": "WEEKLY PROGRESS REPORT",
     "schedule": "Every Monday at 8am",
-    "description": "Roll up wins, unfinished work, and next steps for RFC CAB governance.",
+    "description": "Roll up wins, unfinished work, and next steps for the release.",
     "status": "ready",
     "tag": "GOVERNANCE"
   },

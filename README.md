@@ -1,7 +1,7 @@
-# 🏢 qRadar (BRITwin 3D)
-> **3D Digital Twin & Atlassian Operations Command Center for Squad QCash Bank BRI**
+# 🏢 Qlola Space
+> **3D Virtual Office & Atlassian Operations Command Center untuk Squad QLola Bank BRI**
 
-qRadar mengubah dashboard sprint Jira dan Bitbucket yang kaku menjadi **Digital Twin 3D interaktif** bergaya *Pixel / Voxel Art*. Diadaptasi langsung dari denah nyata lantai kantor Bank BRI, Team Lead (TL) dan manajemen dapat memantau detak nadi operasional squad, melacak tiket, mengidentifikasi *blocker*, serta mengawal *governance approval* rilis produksi secara visual dan *fun*.
+Qlola Space mengubah dashboard sprint Jira dan Bitbucket yang kaku menjadi **Digital Twin 3D interaktif** bergaya *Pixel / Voxel Art*. Diadaptasi langsung dari denah nyata lantai kantor Bank BRI, Team Lead (TL) dan manajemen dapat memantau detak nadi operasional squad, melacak tiket, mengidentifikasi *blocker*, serta mengawal *governance approval* rilis produksi secara visual dan *fun*.
 
 ---
 
@@ -29,7 +29,6 @@ qRadar mengubah dashboard sprint Jira dan Bitbucket yang kaku menjadi **Digital 
   * `[✓] SIT Sign-Off` (QA & Integration)
   * `[✓] UAT Sign-Off` (Business Acceptance)
   * `[ ] Secman Clearance` (IT Security Vulnerability Assessment & Pentest)
-  * `[ ] RFC & CAB Approval` (IT Operations Production Release)
 * **Simulate Deploy:** Dilengkapi animasi selebrasi *confetti* saat seluruh *quality gate* terpenuhi.
 
 ### 5. 💤 Eco-Saver Sleep Mode (0% GPU / Baterai Hemat)
@@ -63,7 +62,7 @@ Pastikan komputer kamu sudah terinstall:
 ### 2. Clone Repository
 ```bash
 git clone <URL_REPOSITORY_KAMU>
-cd Hackaton
+cd qlola-space
 ```
 
 ### 3. Install Dependensi
@@ -106,7 +105,7 @@ Hasil build akan tersimpan di folder `dist/` dan siap dideploy ke server / web s
 ## 📁 Struktur Direktori Proyek
 
 ```text
-Hackaton/
+qlola-space/
 ├── public/                 # Aset statis & favicon
 ├── src/
 │   ├── components/
@@ -148,5 +147,5 @@ Ingin mengubah data personil, nama tiket Jira, atau koordinat meja?
 ---
 
 <p align="center">
-  Dibuat dengan ❤️ untuk Hackathon Bank BRI • <b>Squad QCash & QRIS Ecosystem</b>
+  Dibuat dengan ❤️ untuk Hackathon Bank BRI • <b>Qlola Space</b>
 </p>
