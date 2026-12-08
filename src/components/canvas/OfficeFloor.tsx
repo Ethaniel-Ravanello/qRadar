@@ -176,8 +176,32 @@ const SquadPods: React.FC<SquadPodsProps> = ({ squads, onSelectSquad, onClearSel
   );
 };
 
-/** Half-width of the stadium floor; window wall (east) and batik wall (west) sit here. */
+/** Half-width of the stadium the floor is cut from; the window wall (east) sits here. */
 const ROOM_HALF_WIDTH = 18.4;
+const STRAIGHT_HALF_Z = 19.5;
+/**
+ * The room is the east part of the stadium only: it is cut along this line,
+ * just west of the core's west corridor (x -4.45) and benches (x -4.75).
+ * The batik wall stands on the cut. Keep CameraKeyboardControls' BOUNDS.min.x in sync.
+ */
+const ROOM_WEST_X = -6;
+
+/** Angle on a cap arc (radius r, 0 = east) where it meets the west cut line. */
+const capCutAngle = (r: number) => Math.acos(THREE.MathUtils.clamp(ROOM_WEST_X / r, -1, 1));
+/** Half-length along z of the west cut line (straight part + both clipped caps). */
+const WEST_WALL_HALF_Z = STRAIGHT_HALF_Z + ROOM_HALF_WIDTH * Math.sin(capCutAngle(ROOM_HALF_WIDTH));
+
+/** Stadium outline (radius r, straight half-length halfZ) with everything west of cutX removed. */
+const clippedStadium = (r: number, halfZ: number, cutX: number, segments: number) => {
+  const a = Math.acos(THREE.MathUtils.clamp(cutX / r, -1, 1));
+  const shape = new THREE.Shape();
+  shape.moveTo(r, -halfZ);
+  shape.lineTo(r, halfZ);
+  shape.absarc(0, halfZ, r, 0, a, false);
+  shape.lineTo(r * Math.cos(a), -halfZ - r * Math.sin(a));
+  shape.absarc(0, -halfZ, r, 2 * Math.PI - a, 2 * Math.PI, false);
+  return new THREE.ShapeGeometry(shape, segments);
+};
 
 // Shared by every walk path (static, so module-level singletons are safe).
 const matWalkPath = new THREE.MeshStandardMaterial({ color: '#e7e5e4', roughness: 0.35 });
@@ -311,78 +335,44 @@ const StaticOfficeComponent: React.FC<StaticOfficeProps> = ({ squadZ }) => {
   // =========================================================================
   const { floorGeo, borderGeo, innerTrackGeo, northCapSegments, southCapSegments } =
     useMemo(() => {
-      const xRadius = ROOM_HALF_WIDTH; // Half-width (Total Width = 36.8m: 4+8 desks + 3 walk paths)
-      const straightHalfZ = 19.5; // Straight length along Z = 39m (-19.5 to +19.5)
+      const xRadius = ROOM_HALF_WIDTH; // Half-width of the full stadium the room is cut from
+      const straightHalfZ = STRAIGHT_HALF_Z; // Straight length along Z = 39m (-19.5 to +19.5)
 
-      // A. Main Floor: Straight parallel sides with semicircular caps at both ends
-      const shape = new THREE.Shape();
-      shape.moveTo(xRadius, -straightHalfZ);
-      shape.lineTo(xRadius, straightHalfZ);
-      shape.absarc(0, straightHalfZ, xRadius, 0, Math.PI, false);
-      shape.lineTo(-xRadius, -straightHalfZ);
-      shape.absarc(0, -straightHalfZ, xRadius, Math.PI, Math.PI * 2, false);
-      const fGeo = new THREE.ShapeGeometry(shape, 32);
+      // A. Main Floor, B. Outer Border Rim Skirting, C. Inner Walkway Circulation Track
+      const fGeo = clippedStadium(xRadius, straightHalfZ, ROOM_WEST_X, 32);
+      const bGeo = clippedStadium(xRadius + 0.35, straightHalfZ, ROOM_WEST_X - 0.35, 32);
+      const tGeo = clippedStadium(ROOM_HALF_WIDTH - 2.8, 17.5, ROOM_WEST_X, 24);
 
-      // B. Outer Border Rim Skirting
-      const bx = xRadius + 0.35;
-      const bShape = new THREE.Shape();
-      bShape.moveTo(bx, -straightHalfZ);
-      bShape.lineTo(bx, straightHalfZ);
-      bShape.absarc(0, straightHalfZ, bx, 0, Math.PI, false);
-      bShape.lineTo(-bx, -straightHalfZ);
-      bShape.absarc(0, -straightHalfZ, bx, Math.PI, Math.PI * 2, false);
-      const bGeo = new THREE.ShapeGeometry(bShape, 32);
-
-      // C. Inner Walkway Circulation Track
-      const ix = ROOM_HALF_WIDTH - 2.8;
-      const iz = 17.5;
-      const tShape = new THREE.Shape();
-      tShape.moveTo(ix, -iz);
-      tShape.lineTo(ix, iz);
-      tShape.absarc(0, iz, ix, 0, Math.PI, false);
-      tShape.lineTo(-ix, -iz);
-      tShape.absarc(0, -iz, ix, Math.PI, Math.PI * 2, false);
-      const tGeo = new THREE.ShapeGeometry(tShape, 24);
-
-      // D. Curved North Cap Segments (Ujung Utara Melengkung)
-      const N_cap = 24;
-      const nSegments: Array<{ mid: [number, number]; len: number; angle: number; isApex: boolean }> =
-        [];
-      for (let i = 0; i < N_cap; i++) {
-        const a1 = (i / N_cap) * Math.PI;
-        const a2 = ((i + 1) / N_cap) * Math.PI;
-        const p1 = [Math.cos(a1) * xRadius, straightHalfZ + Math.sin(a1) * xRadius];
-        const p2 = [Math.cos(a2) * xRadius, straightHalfZ + Math.sin(a2) * xRadius];
-        const mid: [number, number] = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-        const dx = p2[0] - p1[0];
-        const dz = p2[1] - p1[1];
-        const len = Math.sqrt(dx * dx + dz * dz);
-        const angle = Math.atan2(dx, dz);
-        const isApex = i >= 10 && i <= 13;
-        nSegments.push({ mid, len, angle, isApex });
-      }
-
-      // E. Curved South Cap Segments (Ujung Selatan Melengkung)
-      const sSegments: Array<{ mid: [number, number]; len: number; angle: number }> = [];
-      for (let i = 0; i < N_cap; i++) {
-        const a1 = Math.PI + (i / N_cap) * Math.PI;
-        const a2 = Math.PI + ((i + 1) / N_cap) * Math.PI;
-        const p1 = [Math.cos(a1) * xRadius, -straightHalfZ + Math.sin(a1) * xRadius];
-        const p2 = [Math.cos(a2) * xRadius, -straightHalfZ + Math.sin(a2) * xRadius];
-        const mid: [number, number] = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-        const dx = p2[0] - p1[0];
-        const dz = p2[1] - p1[1];
-        const len = Math.sqrt(dx * dx + dz * dz);
-        const angle = Math.atan2(dx, dz);
-        sSegments.push({ mid, len, angle });
-      }
+      // D/E. Curved cap wall segments, only up to the west cut line.
+      const cutAngle = capCutAngle(xRadius);
+      const N_cap = Math.ceil((24 * cutAngle) / Math.PI);
+      const capSegments = (centerZ: number, from: number) => {
+        const segments: Array<{ mid: [number, number]; len: number; angle: number; isApex: boolean }> = [];
+        for (let i = 0; i < N_cap; i++) {
+          const a1 = from + (i / N_cap) * cutAngle;
+          const a2 = from + ((i + 1) / N_cap) * cutAngle;
+          const p1 = [Math.cos(a1) * xRadius, centerZ + Math.sin(a1) * xRadius];
+          const p2 = [Math.cos(a2) * xRadius, centerZ + Math.sin(a2) * xRadius];
+          const mid: [number, number] = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+          const dx = p2[0] - p1[0];
+          const dz = p2[1] - p1[1];
+          const len = Math.sqrt(dx * dx + dz * dz);
+          const angle = Math.atan2(dx, dz);
+          // Sprint board around the north apex (x ≈ 0), as in the full stadium.
+          const midAngle = (a1 + a2) / 2;
+          const isApex = midAngle >= (10 * Math.PI) / 24 && midAngle <= (14 * Math.PI) / 24;
+          segments.push({ mid, len, angle, isApex });
+        }
+        return segments;
+      };
 
       return {
         floorGeo: fGeo,
         borderGeo: bGeo,
         innerTrackGeo: tGeo,
-        northCapSegments: nSegments,
-        southCapSegments: sSegments,
+        // North: angles 0 -> cut. South: (2π - cut) -> 2π.
+        northCapSegments: capSegments(straightHalfZ, 0),
+        southCapSegments: capSegments(-straightHalfZ, 2 * Math.PI - cutAngle),
       };
     }, []);
 
@@ -753,17 +743,17 @@ const StaticOfficeComponent: React.FC<StaticOfficeProps> = ({ squadZ }) => {
       </group>
 
       {/* ============================================================== */}
-      {/* 5. SISI KIRI: PANJANG LURUS DINDING BATIK LOTUS (AT X=-18.4)   */}
+      {/* 5. SISI KIRI: DINDING BATIK LOTUS ON THE WEST CUT LINE         */}
       {/* ============================================================== */}
-      <group position={[-ROOM_HALF_WIDTH, 0, 0]}>
-        {/* Full Height Solid Architectural Charcoal Wall */}
+      <group position={[ROOM_WEST_X, 0, 0]}>
+        {/* Full Height Solid Architectural Charcoal Wall (spans the cut, cap to cap) */}
         <mesh position={[0, 1.3, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.26, 2.6, 39.0]} />
+          <boxGeometry args={[0.26, 2.6, WEST_WALL_HALF_Z * 2]} />
           <meshStandardMaterial color="#475569" roughness={0.75} />
         </mesh>
         {/* Top Crown Molding */}
         <mesh position={[0, 2.62, 0]}>
-          <boxGeometry args={[0.32, 0.08, 39.0]} />
+          <boxGeometry args={[0.32, 0.08, WEST_WALL_HALF_Z * 2]} />
           <meshStandardMaterial color="#1e293b" />
         </mesh>
 
@@ -840,30 +830,8 @@ const StaticOfficeComponent: React.FC<StaticOfficeProps> = ({ squadZ }) => {
       ))}
 
       {/* ============================================================== */}
-      {/* 8. WEST SIDE (OPEN HALF OF "O"): LOUNGE SEATING & GREENERY     */}
+      {/* 8. WEST CORRIDOR: TIMBER BENCHES (the lounge half was cut off) */}
       {/* ============================================================== */}
-      {[-12, -6, 0, 6, 12].map((zPos, pIdx) => (
-        <group key={`lounge-plant-${pIdx}`} position={[-8.5, 0, zPos]}>
-          <mesh position={[0, 0.35, 0]}>
-            <boxGeometry args={[0.65, 0.7, 0.65]} />
-            <meshStandardMaterial color="#334155" roughness={0.5} />
-          </mesh>
-          <mesh position={[0, 0.71, 0]}>
-            <boxGeometry args={[0.55, 0.04, 0.55]} />
-            <meshStandardMaterial color="#3e2723" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 1.05, 0]}>
-            <cylinderGeometry args={[0.04, 0.06, 0.7, 8]} />
-            <meshStandardMaterial color="#78350f" roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 1.45, 0]}>
-            <sphereGeometry args={[0.38, 8, 8]} />
-            <meshStandardMaterial color="#15803d" roughness={0.6} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Architectural Timber Corridor Benches on West Walkway */}
       {[-8, 0, 8].map((zPos, bIdx) => (
         <group key={`bench-west-${bIdx}`} position={[-4.5, 0, zPos]} rotation={[0, Math.PI / 2, 0]}>
           <mesh position={[0, 0.42, 0]}>
